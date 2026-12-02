@@ -1,0 +1,30 @@
+# Production-like local stack: real Qdrant and Redis instead of the in-memory versions.
+#   docker compose -f docker-compose.yml -f docker-compose.full.yml up --build
+# Mirrors the deployed setup (Qdrant Cloud + Upstash Redis) without any cloud accounts.
+
+services:
+  backend:
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ""
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_started
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+volumes:
+  qdrant_data:

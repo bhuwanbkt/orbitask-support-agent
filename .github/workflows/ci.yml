@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      prompt_versions:
+        description: 'Compare against a baseline, e.g. "answer=v1" (candidate = latest). Blank = candidate only.'
+        required: false
+        default: ""
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend lint, tests + retrieval eval
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.cache/fastembed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: .cache/fastembed
+          key: fastembed-bge-small-en-v1.5
+      - name: Install
+        run: uv sync --extra dev
+      - name: Lint (ruff)
+        run: uv run ruff check app tests
+      - name: Type check (mypy)
+        run: uv run mypy app
+      - name: Unit + integration tests (includes prompt lock and .env.example sync checks)
+        run: uv run pytest -q
+      - name: Retrieval eval (gate)
+        run: uv run python -m evals.run retrieval --gate
+      - name: Keyword-fallback retrieval eval (gate)
+        run: uv run python -m evals.run retrieval --retriever lexical --gate
+
+  changes:
+    name: Detect prompt/agent changes
+    runs-on: ubuntu-latest
+    outputs:
+      agent: ${{ steps.filter.outputs.agent }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            agent:
+              - 'backend/prompts/**'
+              - 'backend/app/agent/**'
+              - 'backend/app/tools/**'
+              - 'backend/evals/**'
+              - 'data/**'
+
+  agent-evals:
+    name: Agent eval (gate)
+    needs: [backend, changes]
+    # Real LLM calls: only when agent behavior can change (or on manual runs), and only if the secret exists.
+    if: needs.changes.outputs.agent == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.cache/fastembed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/cache@v4
+        with:
+          path: .cache/fastembed
+          key: fastembed-bge-small-en-v1.5
+      - name: Install
+        run: uv sync --extra dev
+      - name: Skip notice (no GROQ_API_KEY secret)
+        if: env.GROQ_API_KEY == ''
+        run: echo "::notice::Agent evals skipped. Add a GROQ_API_KEY repository secret to enable them."
+      - name: Run agent eval
+        if: env.GROQ_API_KEY != ''
+        run: |
+          if [ -n "${{ inputs.prompt_versions }}" ]; then
+            uv run python -m evals.run agent --versions "${{ inputs.prompt_versions }}" --versions "" --gate --out agent-eval.md
+          else
+            uv run python -m evals.run agent --gate --out agent-eval.md
+          fi
+      - name: Upload report
+        if: always() && env.GROQ_API_KEY != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-eval-report
+          path: backend/agent-eval.md
+
+  frontend:
+    name: Frontend typecheck + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: https://example.invalid

@@ -1,0 +1,310 @@
+{
+  "_comment": "Mock Orbitask CRM. Dates are offsets from 'today' (days_ago / days_from_now) so every demo scenario stays valid whenever the app is run. Fictional data; .example domains only.",
+  "workspaces": [
+    {
+      "workspace_id": "WS-104233",
+      "name": "Brightline Studio",
+      "tier": "pro",
+      "billing_cycle": "annual",
+      "seats": 3,
+      "auto_renew": true,
+      "payment_status": "ok",
+      "chargeback_open": false,
+      "currency": "USD",
+      "members": [
+        {
+          "email": "maya@brightline.example",
+          "name": "Maya Chen",
+          "role": "owner"
+        },
+        {
+          "email": "leo@brightline.example",
+          "name": "Leo Park",
+          "role": "member"
+        }
+      ],
+      "charges": [
+        {
+          "invoice_number": "INV-2026-004181",
+          "type": "subscription",
+          "amount": 360.0,
+          "days_ago": 9,
+          "description": "Pro annual, 3 seats"
+        }
+      ],
+      "refunds": [],
+      "scenario": "Pro annual bought 9 days ago for $360: full refund, within the AI auto-approval limit. Leo is a Member, so his refund request is denied on role."
+    },
+    {
+      "workspace_id": "WS-218840",
+      "name": "Acme Robotics",
+      "tier": "pro",
+      "billing_cycle": "annual",
+      "seats": 10,
+      "auto_renew": true,
+      "payment_status": "ok",
+      "chargeback_open": false,
+      "currency": "USD",
+      "members": [
+        {
+          "email": "priya@acmerobotics.example",
+          "name": "Priya Nair",
+          "role": "billing_admin"
+        },
+        {
+          "email": "tom@acmerobotics.example",
+          "name": "Tom Reyes",
+          "role": "owner"
+        }
+      ],
+      "charges": [
+        {
+          "invoice_number": "INV-2026-003317",
+          "type": "subscription",
+          "amount": 1200.0,
+          "days_ago": 40,
+          "description": "Pro annual, 10 seats"
+        }
+      ],
+      "refunds": [],
+      "scenario": "Pro annual bought 40 days ago: prorated refund of about $1,000, over the $500 limit, so it goes to billing team review."
+    },
+    {
+      "workspace_id": "WS-330972",
+      "name": "Northpeak Coffee",
+      "tier": "pro",
+      "billing_cycle": "monthly",
+      "seats": 4,
+      "auto_renew": true,
+      "payment_status": "ok",
+      "chargeback_open": false,
+      "currency": "USD",
+      "members": [
+        {
+          "email": "sam@northpeak.example",
+          "name": "Sam Ortiz",
+          "role": "owner"
+        }
+      ],
+      "charges": [
+        {
+          "invoice_number": "INV-2026-004022",
+          "type": "subscription",
+          "amount": 48.0,
+          "days_ago": 12,
+          "description": "Pro monthly, 4 seats"
+        },
+        {
+          "invoice_number": "INV-2026-004023",
+          "type": "subscription",
+          "amount": 48.0,
+          "days_ago": 12,
+          "description": "Pro monthly, 4 seats",
+          "duplicate_of": "INV-2026-004022"
+        }
+      ],
+      "refunds": [],
+      "scenario": "Monthly plans aren't refundable, but the duplicate $48 charge is refunded in full automatically."
+    },
+    {
+      "workspace_id": "WS-441208",
+      "name": "Stark Florals",
+      "tier": "pro",
+      "billing_cycle": "annual",
+      "seats": 2,
+      "auto_renew": true,
+      "payment_status": "ok",
+      "chargeback_open": true,
+      "currency": "USD",
+      "members": [
+        {
+          "email": "ana@starkflorals.example",
+          "name": "Ana Silva",
+          "role": "owner"
+        }
+      ],
+      "charges": [
+        {
+          "invoice_number": "INV-2026-004102",
+          "type": "subscription",
+          "amount": 240.0,
+          "days_ago": 5,
+          "description": "Pro annual, 2 seats"
+        }
+      ],
+      "refunds": [],
+      "scenario": "Chargeback open: not eligible for a refund until the dispute is resolved."
+    },
+    {
+      "workspace_id": "WS-552017",
+      "name": "Hooli Labs",
+      "tier": "pro",
+      "billing_cycle": "annual",
+      "seats": 5,
+      "auto_renew": true,
+      "payment_status": "past_due",
+      "past_due_days": 11,
+      "chargeback_open": false,
+      "currency": "USD",
+      "members": [
+        {
+          "email": "gavin@hoolilabs.example",
+          "name": "Gavin Brooks",
+          "role": "owner"
+        }
+      ],
+      "charges": [
+        {
+          "invoice_number": "INV-2025-002210",
+          "type": "subscription",
+          "amount": 600.0,
+          "days_ago": 370,
+          "description": "Pro annual, 5 seats"
+        }
+      ],
+      "refunds": [
+        {
+          "invoice_number": "INV-2025-002210",
+          "amount": 100.0,
+          "days_ago": 60,
+          "reason": "goodwill seat credit"
+        }
+      ],
+      "scenario": "Renewal payment failed 11 days ago (past-due banner now, read-only at day 14). Last annual charge is 370 days old, under policy v2, so not refundable. A goodwill refund 60 days ago means any new eligible refund would need human review."
+    },
+    {
+      "workspace_id": "WS-608551",
+      "name": "Pixel Pals",
+      "tier": "free",
+      "billing_cycle": null,
+      "seats": 0,
+      "auto_renew": false,
+      "payment_status": "ok",
+      "chargeback_open": false,
+      "currency": "USD",
+      "members": [
+        {
+          "email": "jo@pixelpals.example",
+          "name": "Jo Kim",
+          "role": "owner"
+        }
+      ],
+      "charges": [],
+      "refunds": [],
+      "scenario": "Free workspace: no charges, no invoices (verifies with workspace ID only). Good for the upgrade-to-Pro action."
+    },
+    {
+      "workspace_id": "WS-710344",
+      "name": "Globex Logistics",
+      "tier": "enterprise",
+      "billing_cycle": "annual",
+      "seats": 120,
+      "committed_seats": 100,
+      "auto_renew": true,
+      "payment_status": "ok",
+      "chargeback_open": false,
+      "currency": "USD",
+      "contract": {
+        "start_days_ago": 240,
+        "end_days_from_now": 125,
+        "renewal_in_negotiation": false,
+        "csm": "Dana Whitfield"
+      },
+      "members": [
+        {
+          "email": "rhea@globex.example",
+          "name": "Rhea Mendes",
+          "role": "owner"
+        },
+        {
+          "email": "ap@globex.example",
+          "name": "Accounts Payable",
+          "role": "billing_admin"
+        }
+      ],
+      "charges": [
+        {
+          "invoice_number": "INV-2026-001502",
+          "type": "subscription",
+          "amount": 28800.0,
+          "days_ago": 240,
+          "description": "Enterprise annual, 100 committed seats"
+        }
+      ],
+      "refunds": [],
+      "scenario": "Enterprise, Active, 20 seats over commitment (quarterly true-up). Refunds and contract changes route to the CSM."
+    },
+    {
+      "workspace_id": "WS-812990",
+      "name": "Initech Systems",
+      "tier": "enterprise",
+      "billing_cycle": "annual",
+      "seats": 75,
+      "committed_seats": 75,
+      "auto_renew": true,
+      "payment_status": "ok",
+      "chargeback_open": false,
+      "currency": "USD",
+      "contract": {
+        "start_days_ago": 382,
+        "end_days_from_now": -17,
+        "renewal_in_negotiation": true,
+        "csm": "Marcus Lee"
+      },
+      "members": [
+        {
+          "email": "bill@initech.example",
+          "name": "Bill Lumbergh",
+          "role": "owner"
+        }
+      ],
+      "charges": [
+        {
+          "invoice_number": "INV-2025-001988",
+          "type": "subscription",
+          "amount": 21600.0,
+          "days_ago": 382,
+          "description": "Enterprise annual, 75 seats"
+        }
+      ],
+      "refunds": [],
+      "scenario": "Enterprise in Grace Period (ended 17 days ago, renewal being negotiated): full access, but seat additions are blocked."
+    },
+    {
+      "workspace_id": "WS-915467",
+      "name": "Vandelay Imports",
+      "tier": "enterprise",
+      "billing_cycle": "annual",
+      "seats": 60,
+      "committed_seats": 60,
+      "auto_renew": false,
+      "payment_status": "ok",
+      "chargeback_open": false,
+      "currency": "USD",
+      "contract": {
+        "start_days_ago": 387,
+        "end_days_from_now": -22,
+        "renewal_in_negotiation": false,
+        "csm": "Dana Whitfield"
+      },
+      "members": [
+        {
+          "email": "art@vandelay.example",
+          "name": "Art Vandelay",
+          "role": "owner"
+        }
+      ],
+      "charges": [
+        {
+          "invoice_number": "INV-2025-001940",
+          "type": "subscription",
+          "amount": 17280.0,
+          "days_ago": 387,
+          "description": "Enterprise annual, 60 seats"
+        }
+      ],
+      "refunds": [],
+      "scenario": "Enterprise Expired (ended 22 days ago, no renewal): read-only, export only, P1/P2 targets no longer apply."
+    }
+  ]
+}

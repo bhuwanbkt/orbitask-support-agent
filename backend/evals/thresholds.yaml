@@ -1,0 +1,12 @@
+# Quality gate. A run fails (exit code 1) if any metric misses its threshold
+# or any case marked "critical" in the dataset fails.
+
+retrieval:
+  hit_at_5: 0.90             # expected policy section appears in the top 5 results
+  mrr: 0.70                  # mean reciprocal rank of the first correct section
+  gap_rejection: 0.80        # questions the policies don't cover score below the threshold
+  false_rejection_max: 0.10  # covered questions wrongly scored below the threshold
+
+agent:
+  pass_rate: 0.85            # share of conversations where every expectation holds
+  groundedness: 0.95         # share of checked replies that pass the grounding check

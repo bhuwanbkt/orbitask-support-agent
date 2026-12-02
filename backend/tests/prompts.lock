@@ -1,0 +1,16 @@
+{
+  "answer@v1": "b0e1a2",
+  "answer@v2": "ce3493",
+  "answer@v3": "f7b3e4",
+  "answer_chat_rules@v1": "aa1606",
+  "answer_voice_rules@v1": "c12c22",
+  "answer_voice_rules@v2": "264f8a",
+  "grounding_judge@v1": "e62136",
+  "grounding_judge@v2": "49e1a4",
+  "router@v1": "bbbf8e",
+  "router@v2": "00d3fc",
+  "router@v3": "f56538",
+  "voice_instructions@v1": "a0b167",
+  "voice_instructions@v2": "8d0dcc",
+  "voice_instructions@v3": "da3954"
+}
