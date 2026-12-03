@@ -148,15 +148,6 @@ def test_failure_message_does_not_reveal_factor(ids: IdentityService):
     assert re.sub(r"\d attempts?", "", a) == re.sub(r"\d attempts?", "", b)
 
 
-def test_portal_claims_path(ids: IdentityService):
-    r = ids.verify_with_claims("s1", {"email": "rhea@globex.example", "email_verified": True,
-                                      "metadata": {"workspace_id": "WS-710344"}})
-    assert r.status is VerifyStatus.VERIFIED and r.identity.method == "portal_session"
-    bad = ids.verify_with_claims("s2", {"email": "rhea@globex.example", "email_verified": True,
-                                        "metadata": {"workspace_id": "WS-104233"}})
-    assert bad.status is VerifyStatus.FAILED
-
-
 def test_session_expires_after_60_minutes(ids: IdentityService, clock: Clock):
     verify(ids, "maya@brightline.example", "WS-104233")
     clock.t += timedelta(minutes=61)

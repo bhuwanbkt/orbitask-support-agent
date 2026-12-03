@@ -37,7 +37,7 @@ Orbitask is a project management and team collaboration SaaS product.
 | cancellation-and-account-deletion.md | cancellation-and-account-deletion | all | current |
 | service-level-agreement.md | service-level-agreement | all | current |
 | support-channels-and-escalation.md | support-channels-and-escalation | all | current |
-| identity-verification-policy.md | identity-verification-policy | all | current (v2.1, adds signed-in portal verification) |
+| identity-verification-policy.md | identity-verification-policy | all | current (v2.1) |
 | enterprise-contract-terms.md | enterprise-contract-terms | enterprise | current |
 | data-retention-and-export.md | data-retention-and-export | all | current |
 | account-access-and-security.md | account-access-and-security | all | current |

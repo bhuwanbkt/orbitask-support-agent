@@ -11,7 +11,7 @@ turn shows up in the same traces and observability drawer. The behaviour both fo
 goodbye, silence check, hold, typed turns) is defined once in ``app/voice/conversation.py``.
 
 Browser -> server messages:
-    {"type": "start", "token"?: "<zitadel id token>", "language"?: "en", "provider"?: "<picker option>"}
+    {"type": "start", "language"?: "en", "provider"?: "<picker option>"}
     {"type": "audio", "data": "<base64 pcm16 mono 24kHz>"}
     {"type": "activity"} | {"type": "chat_turn", "answer": "...", "pending_action"?: "..."} | {"type": "stop_speaking"}
     {"type": "truncate", "item_id": "...", "audio_end_ms": 1234}
@@ -32,7 +32,6 @@ import time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.agent import prompts
-from app.auth import optional_claims
 
 log = logging.getLogger("orbitask.voice")
 router = APIRouter()
@@ -64,7 +63,6 @@ async def voice(ws: WebSocket, session_id: str) -> None:
     except (TimeoutError, WebSocketDisconnect, json.JSONDecodeError):
         await ws.close()
         return
-    claims = optional_claims(f"Bearer {first['token']}" if first.get("token") else None, s)
     chosen = str(first.get("provider") or "").lower()
     if chosen and chosen in s.voice_providers_available():
         # The app's voice picker: test each provider without editing .env. Only providers with a key.
@@ -94,11 +92,11 @@ async def voice(ws: WebSocket, session_id: str) -> None:
                 instructions = (voice_prompt.render(history=session.summary_for_voice() or "(none)")
                                 + f"\n\nLANGUAGE: {lang}. RESPOND IN {lang.upper()}. YOU MUST RESPOND UNMISTAKABLY IN "
                                   f"{lang.upper()}, even if the customer speaks another language or has an accent.")
-                await run_gemini_voice(ws, c, session_id, claims, budget_s, instructions, settings=s)
+                await run_gemini_voice(ws, c, session_id, budget_s, instructions, settings=s)
             else:
                 from app.voice.deepgram_pipeline import run_deepgram_voice
 
-                await run_deepgram_voice(ws, c, session_id, claims, budget_s, settings=s)
+                await run_deepgram_voice(ws, c, session_id, budget_s, settings=s)
         except WebSocketDisconnect:
             pass
         except Exception as exc:  # noqa: BLE001

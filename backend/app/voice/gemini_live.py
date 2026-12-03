@@ -126,7 +126,7 @@ def spaced(before: str, piece: str) -> str:
     return piece
 
 
-async def run_gemini_voice(ws: Any, container: Any, session_id: str, claims: dict[str, Any] | None,
+async def run_gemini_voice(ws: Any, container: Any, session_id: str,
                            budget_s: float, instructions: str, settings: Any = None) -> None:
     from websockets.asyncio.client import connect
 
@@ -252,7 +252,7 @@ async def run_gemini_voice(ws: Any, container: Any, session_id: str, claims: dic
 
                 started = time.monotonic()
                 final = await asyncio.wait_for(asyncio.shield(
-                    run_turn(container.deps, container.graph, session_id, heard, "voice", claims, emit,
+                    run_turn(container.deps, container.graph, session_id, heard, "voice", emit,
                              heard_text=heard)), timeout=45)
                 answer = final.get("answer", "")
                 state["tool"] = {"request": heard, "heard": heard, "ms": round((time.monotonic() - started) * 1000)}
@@ -296,7 +296,7 @@ async def run_gemini_voice(ws: Any, container: Any, session_id: str, claims: dic
                 # D2: shielded, so an interruption or hang-up never cuts a started action (e.g. a refund) in half:
                 # it finishes, the session is saved, and the result shows in the chat timeline.
                 final = await asyncio.wait_for(asyncio.shield(
-                    run_turn(container.deps, container.graph, session_id, request, "voice", claims, emit,
+                    run_turn(container.deps, container.graph, session_id, request, "voice", emit,
                              voice_interrupted=interrupted, heard_text=heard)), timeout=45)
                 answer = final.get("answer", "")
             except TimeoutError:

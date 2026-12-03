@@ -52,9 +52,9 @@ _STT_LANGUAGE = {"en": "en", "es": "es", "hi": "hi", "ne": "hi"}
 
 
 class DeepgramVoiceSession(CascadeVoiceSession):
-    def __init__(self, container: Any, session_id: str, claims: dict[str, Any] | None, send: Any,
+    def __init__(self, container: Any, session_id: str, send: Any,
                  settings: Any = None, language: str = "en") -> None:
-        super().__init__(container, session_id, claims, send, settings, language)
+        super().__init__(container, session_id, send, settings, language)
         self.http = httpx.AsyncClient(base_url=DEEPGRAM_BASE, timeout=httpx.Timeout(20.0, connect=5.0),
                                       headers={"Authorization": f"Token {self.s.api_key('deepgram')}"})
 
@@ -242,7 +242,7 @@ class DeepgramStreamSession(DeepgramVoiceSession):
         await super().close()
 
 
-async def run_deepgram_voice(ws: Any, container: Any, session_id: str, claims: dict[str, Any] | None, budget_s: float,
+async def run_deepgram_voice(ws: Any, container: Any, session_id: str, budget_s: float,
                              settings: Any = None) -> None:
-    await run_cascade_voice(ws, container, session_id, claims, budget_s, settings,
+    await run_cascade_voice(ws, container, session_id, budget_s, settings,
                             session_cls=DeepgramStreamSession, provider_label="deepgram")

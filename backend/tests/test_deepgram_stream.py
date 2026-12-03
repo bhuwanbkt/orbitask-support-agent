@@ -27,7 +27,7 @@ def make_session(**settings):
     async def send(msg: dict) -> None:
         sent.append(msg)
 
-    session = DeepgramStreamSession(SimpleNamespace(deps=SimpleNamespace(settings=s)), "s", None, send, s)
+    session = DeepgramStreamSession(SimpleNamespace(deps=SimpleNamespace(settings=s)), "s", send, s)
     handled: list[tuple[str, bool]] = []
 
     async def handle_text(text, _item, during_speech=False, previous=None):

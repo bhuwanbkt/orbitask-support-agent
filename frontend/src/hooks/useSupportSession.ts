@@ -365,7 +365,7 @@ export function useSupportSession() {
           voiceRef.current = null;
         }
       },
-    }, null, language, voiceProvider);
+    }, language, voiceProvider);
     voiceRef.current = client;
     try {
       await client.start();

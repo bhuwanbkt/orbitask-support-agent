@@ -21,7 +21,7 @@ export const createSession = () => json<{ session_id: string }>("/api/sessions",
  * SSE response body from a POST with fetch and parses events by hand.
  */
 export async function streamChat(
-  args: { sessionId: string; message: string; mode: Mode; token?: string | null; language?: string },
+  args: { sessionId: string; message: string; mode: Mode; language?: string },
   onEvent: (event: AgentEvent) => void,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -31,7 +31,6 @@ export async function streamChat(
     headers: {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
-      ...(args.token ? { Authorization: `Bearer ${args.token}` } : {}),
     },
     body: JSON.stringify({ session_id: args.sessionId, message: args.message, mode: args.mode, language: args.language }),
   });

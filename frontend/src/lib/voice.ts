@@ -82,7 +82,6 @@ export class VoiceClient {
   constructor(
     private sessionId: string,
     private cb: VoiceCallbacks,
-    private token?: string | null,
     private language: string = "en",
     private provider: string | null = null,
   ) {}
@@ -116,7 +115,6 @@ export class VoiceClient {
       ws.onopen = () => {
         ws.send(JSON.stringify({
           type: "start",
-          token: this.token ?? undefined,
           language: this.language,
           provider: this.provider ?? undefined,
         }));

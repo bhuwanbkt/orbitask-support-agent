@@ -64,7 +64,7 @@ from app.agent.router import (
     wants_to_end_session,
     wants_to_skip_verification,
 )
-from app.agent.session_identity import LIMIT_NOTICE, PORTAL_NOTICE, SWITCH_NOTICE, IdentityDecision
+from app.agent.session_identity import LIMIT_NOTICE, SWITCH_NOTICE, IdentityDecision
 from app.agent.session_identity import decide as decide_identity
 from app.config import Settings
 from app.languages import language_name
@@ -98,7 +98,6 @@ class AgentState(TypedDict, total=False):
     session_id: str
     mode: str                      # "chat" | "voice"
     message: str
-    claims: dict[str, Any] | None  # validated Zitadel ID-token claims, if signed in
     history: list[dict[str, Any]]
     pending_action: dict[str, Any] | None
     deferred_route: dict[str, Any] | None  # request waiting on verification
@@ -357,11 +356,6 @@ def build_agent(deps: AgentDeps) -> Any:
                 deps.identity.touch(sid)
                 step.detail = {"result": "already_verified", "method": current.method}
                 return {"identity": _identity_dict(current), "identity_event": decision.value}
-            if current and decision is IdentityDecision.REFUSE_PORTAL:
-                log.info("identity_event=refuse_portal session=%s workspace=%s", sid, current.workspace_id)
-                step.detail = {"result": "other_account_refused", "method": current.method}
-                return {"reply": PORTAL_NOTICE.format(email=current.masked_email()),
-                        "identity": _identity_dict(current), "identity_event": decision.value}
             if current and decision in {IdentityDecision.SWITCH, IdentityDecision.LIMIT_REACHED}:
                 # End the old identity BEFORE checking the new details, and drop everything tied to it.
                 deps.identity.clear(sid)
@@ -376,17 +370,6 @@ def build_agent(deps: AgentDeps) -> Any:
                     return {**switching, "reply": LIMIT_NOTICE, "identity": None,
                             "escalation": {"team": "support", "ticket_id": None, "reason": "identity_switch_limit"}}
                 step.detail = {"result": "switching_account"}  # no workspace IDs here: the trace goes to the browser
-
-            if state.get("claims"):
-                try:
-                    r = await run_tool(trace, "verify_identity", deps.identity.verify_with_claims, sid, state["claims"])
-                except ToolFailed as exc:
-                    step.status = "failed"
-                    return {"reply": "I couldn't reach our identity service just now. Please try again in a moment.",
-                            "degraded": [*state.get("degraded", []), str(exc)]}
-                if r.status is VerifyStatus.VERIFIED:
-                    step.detail = {"result": "verified", "method": "portal_session"}
-                    return {"identity": _identity_dict(r.identity)}
 
             # Customers often send the email and the workspace ID in separate messages: merge them.
             # (After an account switch, start from this message only: earlier partial details were for someone else.)
@@ -789,7 +772,7 @@ def build_agent(deps: AgentDeps) -> Any:
                       "repeat_last", "nothing_needed", "already_verified"}:
             return "respond"
         if intent == "human_request":
-            return "verify" if state.get("claims") else "respond_human"
+            return "respond_human"
         if intent in {"confirm", "decline"} and not state.get("pending_action"):
             return "retrieve"  # a stray yes/no: treat as a normal question
         if intent in {"decline", "end_session"}:
@@ -857,7 +840,7 @@ async def record_voice_exchange(deps: AgentDeps, session_id: str, user_text: str
 
 
 async def run_turn(deps: AgentDeps, graph: Any, session_id: str, message: str, mode: str = "chat",
-                   claims: dict[str, Any] | None = None, emit: Emit | None = None,
+                   emit: Emit | None = None,
                    voice_interrupted: bool = False, heard_text: str = "") -> dict[str, Any]:
     """Run one customer turn end to end and persist session state.
 
@@ -867,11 +850,11 @@ async def run_turn(deps: AgentDeps, graph: Any, session_id: str, message: str, m
     """
     lock = _SESSION_LOCKS.setdefault(session_id, asyncio.Lock())
     async with lock:
-        return await _run_turn(deps, graph, session_id, message, mode, claims, emit, voice_interrupted, heard_text)
+        return await _run_turn(deps, graph, session_id, message, mode, emit, voice_interrupted, heard_text)
 
 
 async def _run_turn(deps: AgentDeps, graph: Any, session_id: str, message: str, mode: str,
-                    claims: dict[str, Any] | None, emit: Emit | None, voice_interrupted: bool = False,
+                    emit: Emit | None, voice_interrupted: bool = False,
                     heard_text: str = "") -> dict[str, Any]:
     # Secrets never reach a model, the history or the logs (agent/redact.py).
     message, redacted = redact(message)
@@ -888,7 +871,7 @@ async def _run_turn(deps: AgentDeps, graph: Any, session_id: str, message: str, 
         return {"answer": text}
 
     state: AgentState = {
-        "session_id": session_id, "mode": mode, "message": message, "claims": claims,
+        "session_id": session_id, "mode": mode, "message": message,
         "history": session.recent(deps.settings.session_history_turns), "pending_action": session.pending_action,
         "deferred_route": session.deferred_route, "partial_ids": session.partial_ids,
         "identity_switches": session.identity_switches,

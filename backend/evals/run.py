@@ -263,7 +263,7 @@ async def run_case(case: dict[str, Any], settings: Any, retriever: Any) -> CaseR
         async def emit(e: dict[str, Any]) -> None:
             events.append(e)
 
-        final = await run_turn(deps, graph, session_id, message, "chat", None, emit)
+        final = await run_turn(deps, graph, session_id, message, "chat", emit)
         trace = final.get("trace", {})
         turn = TurnResult(final.get("answer", ""), [e for e in events if e["type"] == "step"],
                           final.get("escalation"), trace)

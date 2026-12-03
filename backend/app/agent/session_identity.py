@@ -27,8 +27,6 @@ SWITCH             A message that is mainly verification details (or a complete 
                      account* (the new person may not be entitled to know whose it was);
                    * failed-attempt counters are NOT reset by switching (otherwise switching
                      would be a way to get unlimited guesses).
-REFUSE_PORTAL      The session is signed in through the portal (Zitadel). Chat can't override
-                   a signed-in identity; they must sign out and sign in as the other account.
 LIMIT_REACHED      More than ``SESSION_MAX_IDENTITY_SWITCHES`` different accounts in one chat
                    looks like credential probing. We end the current identity, lock
                    verification for this session (same 30-minute lock as failed attempts),
@@ -40,7 +38,7 @@ wins (a second email replaces the first, and the reply says so). Nothing is reve
 an email or workspace exists until a complete set is checked, and a complete set that doesn't match
 counts as a failed attempt, so swapping details before verifying gains nothing.
 
-Every SWITCH / REFUSE_PORTAL / LIMIT_REACHED is written to the server audit log with the
+Every SWITCH / LIMIT_REACHED is written to the server audit log with the
 from/to workspace IDs. Those IDs are never put in the trace sent to the browser.
 """
 
@@ -56,14 +54,11 @@ class IdentityDecision(str, Enum):
     SAME_PERSON = "same_person"
     IGNORE = "ignore"
     SWITCH = "switch"
-    REFUSE_PORTAL = "refuse_portal"
     LIMIT_REACHED = "limit_reached"
 
 
 SWITCH_NOTICE = ("That's a different account from the one verified earlier in this chat, so I've ended that "
                  "verification and cleared anything that was waiting on it. ")
-PORTAL_NOTICE = ("You're signed in to the portal as {email}. To get help with a different account, sign out and "
-                 "sign in with that account.")
 LIMIT_NOTICE = ("For security, one chat can only be used to verify a few different accounts. I've ended the "
                 "current verification. Please start a new chat for another account, or I can connect you with a "
                 "human agent.")
@@ -93,8 +88,6 @@ def decide(current: Any | None, ids: dict[str, str], *, intent: str, switches_so
     )
     if not differs:
         return IdentityDecision.SAME_PERSON
-    if current.method == "portal_session":
-        return IdentityDecision.REFUSE_PORTAL
     if switches_so_far >= max_switches:
         return IdentityDecision.LIMIT_REACHED
     return IdentityDecision.SWITCH

@@ -93,7 +93,7 @@ def turn(deps: AgentDeps, graph, message: str, events: list | None = None, sid: 
     async def emit(e: dict) -> None:
         if events is not None:
             events.append(e)
-    out = asyncio.run(run_turn(deps, graph, sid, message, "chat", None, emit))
+    out = asyncio.run(run_turn(deps, graph, sid, message, "chat", emit))
     internal = [d for d in out.get("degraded", []) if d.startswith("internal_error")]
     assert not internal, internal  # surface the real exception instead of the safety-net message
     return out
@@ -331,9 +331,9 @@ def test_spoken_details_verify_in_voice_mode(deps: AgentDeps):
     graph = build_agent(deps)
     turn(deps, graph, "I need a refund")
     heard = asyncio.run(run_turn(deps, graph, "sess-0001", "maya at brightline dot example, W S 1 0 4 2 3 3", "voice",
-                                 None, None))
+                                 None))
     assert heard["answer"].startswith("I heard email maya at brightline dot example")  # normalized, then read back
-    asyncio.run(run_turn(deps, graph, "sess-0001", "yes", "voice", None, None))
+    asyncio.run(run_turn(deps, graph, "sess-0001", "yes", "voice", None))
     assert deps.identity.current("sess-0001").email == "maya@brightline.example"
 
 
@@ -401,7 +401,7 @@ def test_grounding_failure_without_action_offers_human_no_ticket(deps: AgentDeps
 # --------------------------------------------------------- voice rules
 
 def vturn(deps: AgentDeps, graph, message: str, interrupted: bool = False, heard: str = "") -> dict:
-    return asyncio.run(run_turn(deps, graph, "sess-0001", message, "voice", None, None, interrupted, heard))
+    return asyncio.run(run_turn(deps, graph, "sess-0001", message, "voice", None, interrupted, heard))
 
 
 def test_voice_reads_details_back_before_checking(deps: AgentDeps):

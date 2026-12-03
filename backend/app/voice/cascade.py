@@ -72,13 +72,12 @@ SendJson = Callable[[dict[str, Any]], Awaitable[None]]
 class CascadeVoiceSession:
     """Subclasses provide `http` (an httpx client for their API), `transcribe` and `synthesize`."""
 
-    def __init__(self, container: Any, session_id: str, claims: dict[str, Any] | None, send: SendJson,
+    def __init__(self, container: Any, session_id: str, send: SendJson,
                  settings: Any = None, language: str = "en") -> None:
         self.c = container
         self.s = settings or container.deps.settings
         self.language = language  # speech-to-text is told the language (never guesses): the app's language setting
         self.session_id = session_id
-        self.claims = claims
         self.send = send
         self.vad = EnergyVAD()
         self.reply_task: asyncio.Task[None] | None = None
@@ -257,7 +256,7 @@ class CascadeVoiceSession:
 
         try:
             final = await asyncio.wait_for(
-                run_turn(self.c.deps, self.c.graph, self.session_id, text, "voice", self.claims, emit), timeout=45)
+                run_turn(self.c.deps, self.c.graph, self.session_id, text, "voice", emit=emit), timeout=45)
             answer = final.get("answer", "")
         except TimeoutError:
             answer = "Sorry, that's taking longer than expected. Could you try again, or continue in chat?"
@@ -330,7 +329,7 @@ class CascadeVoiceSession:
             await asyncio.sleep(0)  # let barge-in cancellation land between pieces
 
 
-async def run_cascade_voice(ws: Any, container: Any, session_id: str, claims: dict[str, Any] | None, budget_s: float,
+async def run_cascade_voice(ws: Any, container: Any, session_id: str, budget_s: float,
                             settings: Any, session_cls: type[CascadeVoiceSession], provider_label: str) -> None:
     s = settings or container.deps.settings
     stored = await container.deps.sessions.get(session_id)
@@ -338,7 +337,7 @@ async def run_cascade_voice(ws: Any, container: Any, session_id: str, claims: di
     async def send(msg: dict[str, Any]) -> None:
         await ws.send_text(json.dumps(msg))
 
-    session = session_cls(container, session_id, claims, send, s,
+    session = session_cls(container, session_id, send, s,
                                                 stored.language if stored else "en")
     await session.start()
     await send({"type": "ready", "provider": provider_label, "model": f"{s.resolved_voice_stt_model} + {s.resolved_voice_model}",

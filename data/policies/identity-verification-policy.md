@@ -23,16 +23,13 @@ General questions about Orbitask's policies and features do not require verifica
 
 ## Ways to verify
 
-There are two ways a customer can be verified:
+Customers are verified in the conversation, in chat or by voice, by providing the verification factors below.
 
-1. **Signed in to the Orbitask support portal.** Members who sign in to the support portal with their Orbitask account (including any required two-factor authentication) are **verified automatically** for that session. Their workspace and role are read from their Orbitask account, and they are not asked for additional verification factors.
-2. **Verification factors in the conversation.** Customers who are not signed in, such as guest chats, are verified by providing the factors below.
-
-Signing in does not skip role requirements. A signed-in Member still cannot request a refund unless they are an Owner or Billing Admin.
+Verification does not skip role requirements. A verified Member still cannot request a refund unless they are an Owner or Billing Admin.
 
 ## Verification factors
 
-Customers who are not signed in must provide **both**:
+Customers must provide **both**:
 
 1. The **email address** of their Orbitask user account, and
 2. **One** of the following:

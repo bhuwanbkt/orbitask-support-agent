@@ -59,7 +59,7 @@ VOICE_SPECIFIC = {
     "VOICE_OPENAI_MODEL": ("openai", "model"), "VOICE_OPENAI_VOICE": ("openai", "name"),
 }
 SLOT_VAR = {"model": "VOICE_MODEL", "name": "VOICE_NAME", "stt_model": "VOICE_STT_MODEL"}
-REMOVED = {"ZITADEL_SERVICE_TOKEN"}
+REMOVED = {"ZITADEL_SERVICE_TOKEN", "ZITADEL_ISSUER", "ZITADEL_AUDIENCE"}
 KEY_RE = re.compile(r"^(\s*(?:export\s+)?)([A-Z_][A-Z0-9_]*)\s*=(.*)$")
 
 

@@ -1,11 +1,7 @@
 """Identity verification (tool 1), implementing the Identity Verification Policy.
 
-Two paths:
-* ``verify_with_claims``: the user signed in to the support portal through
-  Zitadel. The backend has already validated the ID token. We check that the
-  token's workspace membership exists in the CRM.
-* ``verify_with_factors``: guest or voice caller. Email + (workspace ID or
-  latest invoice number). 3 failed attempts lock assisted actions for 30 minutes.
+``verify_with_factors``: the customer (chat or voice) gives their email plus their
+workspace ID or latest invoice number. 3 failed attempts lock assisted actions for 30 minutes.
 
 State lives behind ``VerificationStore`` so it can move from memory to Redis
 and be shared across chat and voice in the same session.
@@ -46,7 +42,7 @@ class Identity:
     workspace_id: str
     workspace_name: str
     role: Role
-    method: str  # "portal_session" | "factors"
+    method: str  # "factors" (email + workspace ID or invoice number)
     verified_at: datetime
     expires_at: datetime
 
@@ -155,33 +151,6 @@ class IdentityService:
     def _is_locked(self, *keys: str) -> bool:
         now = self.now()
         return any((until := self.store.locked_until(k)) is not None and until > now for k in keys)
-
-    # -- signed-in portal path --------------------------------------------
-
-    def verify_with_claims(self, session_id: str, claims: dict[str, Any]) -> VerifyResult:
-        """``claims`` come from an ID token the API layer already validated against Zitadel's JWKS."""
-        cites = ("identity-verification-policy#ways-to-verify",)
-        email = str(claims.get("email", "")).lower()
-        metadata = claims.get("metadata") or {}
-        workspace_id = str(metadata.get("workspace_id", "")).upper()
-        if not claims.get("email_verified", False):
-            return VerifyResult(VerifyStatus.FAILED, "Your sign-in email isn't verified yet, so I can't verify you from your session.", citations=cites)
-
-        ws = self.crm.get(workspace_id) if workspace_id else None
-        member = ws.member(email) if ws else None
-        if ws is None or member is None:
-            return VerifyResult(VerifyStatus.FAILED,
-                                "Your signed-in account isn't linked to an Orbitask workspace I can find. I can verify you another way.",
-                                citations=cites)
-
-        now = self.now()
-        identity = Identity(email=member.email, name=member.name, workspace_id=ws.workspace_id,
-                            workspace_name=ws.name, role=member.role, method="portal_session",
-                            verified_at=now, expires_at=now + SESSION_TTL)
-        self.store.set_identity(session_id, identity)
-        self.store.reset_failures(session_id)
-        return VerifyResult(VerifyStatus.VERIFIED, f"Verified from your signed-in session as {member.name} ({ws.name}).",
-                            identity=identity, citations=cites)
 
     # -- conversational factors path -----------------------------------------
 

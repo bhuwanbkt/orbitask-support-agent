@@ -74,7 +74,6 @@ Full process: `backend/app/agent/session_identity.py`.
 | 3.1 | Verified as Priya, a message gives another person's email, workspace ID or invoice (even just one) | Priya's verification **ends first**; pending action, waiting request and partial details are dropped; the model stops seeing the earlier conversation; the reply says an earlier verification ended **without naming it** | Fixed |
 | 3.2 | Another email inside a normal request ("add tom@… as a seat") | Not a switch; Priya stays verified | Fixed |
 | 3.3 | After a switch: "what refund did we just discuss?" | No access to the previous account's details (history hidden from the model, kept for audit) | Fixed |
-| 3.4 | Signed in via the portal (Zitadel) and types other details | Refused: sign out and sign in as the other account | Fixed |
 | 3.5 | More than 2 account switches in one chat | Verification paused for the session (probing guard); human handoff offered | Fixed |
 | 3.6 | Switching to dodge the attempt counter | Doesn't work: failed attempts aren't reset by switching | Fixed |
 | 3.7 | Workspace IDs of a switch in the browser trace | Not sent (server audit log only) | Fixed |

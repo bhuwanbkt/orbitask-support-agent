@@ -168,10 +168,6 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 20  # chat messages / voice connects per client IP (0 = off)
     rate_limit_per_day: int = 300
 
-    # --- ZITADEL (portal sign-in) --------------------------------------------------------------
-    zitadel_issuer: str | None = None    # e.g. https://your-instance.zitadel.cloud
-    zitadel_audience: str | None = None  # the frontend app's client ID
-
     # --- CRM (mock data) ---------------------------------------------------------------------------
     crm_data_path: Path = REPO_ROOT / "data" / "mock" / "customers.json"
 

@@ -401,9 +401,9 @@ def test_deepgram_listens_with_the_chosen_language_and_keyterms():
     class C:
         class deps:
             settings = Settings(_env_file=None, deepgram_api_key="d").for_voice("deepgram")
-    en = dict(DeepgramVoiceSession(C, "s", None, None, None, "en").listen_params())
+    en = dict(DeepgramVoiceSession(C, "s", None, None, "en").listen_params())
     assert en["model"] == "nova-3" and en["language"] == "en" and "keyterm" in en
-    ne = DeepgramVoiceSession(C, "s", None, None, None, "ne").listen_params()
+    ne = DeepgramVoiceSession(C, "s", None, None, "ne").listen_params()
     assert ("language", "hi") in ne and not any(k == "keyterm" for k, _ in ne)
 
 
@@ -498,7 +498,7 @@ def test_cut_off_reply_does_not_send_its_text_again():
 
     async def main() -> None:
         settings = SimpleNamespace(api_key=lambda _p: "test")
-        session = CascadeVoiceSession(SimpleNamespace(deps=SimpleNamespace(settings=settings)), "s", None, send, settings)
+        session = CascadeVoiceSession(SimpleNamespace(deps=SimpleNamespace(settings=settings)), "s", send, settings)
         started = asyncio.Event()
 
         async def slow_tts(_text: str):
@@ -543,7 +543,7 @@ def test_deepgram_keeps_a_short_bye():
 
     async def main() -> str:
         s = Settings(_env_file=None, deepgram_api_key="test").for_voice("deepgram")
-        session = DeepgramVoiceSession(SimpleNamespace(deps=SimpleNamespace(settings=s)), "s", None, send, s)
+        session = DeepgramVoiceSession(SimpleNamespace(deps=SimpleNamespace(settings=s)), "s", send, s)
 
         async def fake_post(*_a, **_k):
             return SimpleNamespace(json=lambda: {"results": {"channels": [{"alternatives": [{"transcript": "Bye."}]}]}})

@@ -9,7 +9,6 @@ from app.agent.session_identity import decide
 from app.sessions import SessionState
 
 PRIYA = SimpleNamespace(email="priya@acmerobotics.example", workspace_id="WS-218840", method="factors")
-PRIYA_PORTAL = SimpleNamespace(email="priya@acmerobotics.example", workspace_id="WS-218840", method="portal_session")
 INVOICES = {"INV-2026-003317": "WS-218840", "INV-2026-001111": "WS-104233"}
 
 
@@ -41,11 +40,6 @@ def test_no_current_identity(ids, intent, expected):
 ])
 def test_verified_session(ids, intent, expected):
     assert run(PRIYA, ids, intent) is expected
-
-
-def test_portal_identity_cannot_be_switched_from_chat():
-    assert run(PRIYA_PORTAL, {"email": "leo@brightline.example", "workspace_id": "WS-104233"}) is D.REFUSE_PORTAL
-    assert run(PRIYA_PORTAL, {"workspace_id": "WS-218840"}) is D.SAME_PERSON
 
 
 def test_switch_limit():

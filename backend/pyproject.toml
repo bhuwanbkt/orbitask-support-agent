@@ -26,7 +26,6 @@ dependencies = [
   "qdrant-client>=1.12",
   "fastembed>=0.4",
   "redis>=5.2",
-  "pyjwt[crypto]>=2.9",
   "websockets>=14",
   "tenacity>=9.0",
   "structlog>=24.4",

@@ -374,7 +374,7 @@ def verified_welcome(identity: dict, account: dict | None = None) -> str:
 ASK_VERIFICATION = (
     "I can help with that. First I need to verify your identity. Please share the **email address** on your Orbitask account "
     "and either your **workspace ID** (looks like WS-123456, under Settings > General) or the **invoice number** of your most "
-    "recent invoice (INV-YYYY-NNNNNN). Or sign in to the support portal and I'll verify you automatically."
+    "recent invoice (INV-YYYY-NNNNNN)."
 )
 
 OUT_OF_SCOPE = (

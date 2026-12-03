@@ -10,7 +10,7 @@ anything.
 - **Video walkthrough:** _coming soon_
 
 <p>
-<img alt="CI" src="https://img.shields.io/badge/CI-lint%20%C2%B7%20553%20tests%20%C2%B7%20retrieval%20gates%20%C2%B7%20agent%20eval-2ea44f">
+<img alt="CI" src="https://img.shields.io/badge/CI-lint%20%C2%B7%20551%20tests%20%C2%B7%20retrieval%20gates%20%C2%B7%20agent%20eval-2ea44f">
 </p>
 
 ---
@@ -183,7 +183,7 @@ Every setting is documented in [`.env.example`](.env.example). Useful commands:
 
 | Layer | What | Where |
 |---|---|---|
-| **553 tests** | business rules, verification and lockout, account switching, chunking, routing rules, grounding, voice behaviour (echo, goodbye, streaming turns, interruptions), prompt-version lock, `.env.example` ↔ settings sync | `backend/tests/` |
+| **551 tests** | business rules, verification and lockout, account switching, chunking, routing rules, grounding, voice behaviour (echo, goodbye, streaming turns, interruptions), prompt-version lock, `.env.example` ↔ settings sync | `backend/tests/` |
 | **Invariants** | for every customer × role × action: nothing changes before a confirmed preview, only the verified workspace can change, only Owners and Billing Admins change billing, a repeated confirmation changes nothing; unverified customers can never act; secrets are always redacted | `tests/test_invariants.py` |
 | **Retrieval eval** | 30 covered + 6 not-covered questions: Hit@5 100%, MRR 0.98, not-covered rejected 100%, covered wrongly rejected 0% (keyword fallback: Hit@5 100%, MRR 0.87) | `evals/datasets/retrieval.jsonl` |
 | **Agent eval** | 23 scripted conversations against the real model, gated on pass rate ≥ 85% and groundedness ≥ 95% | `evals/datasets/agent.jsonl` |
@@ -232,7 +232,6 @@ that can be canaried (`PROMPT_VERSIONS=answer=v2+v3:10%`) and compared in the ag
   (e.g. OpenAI Realtime) get the same guarantees through a small adapter.
 - Deepgram's streaming text-to-speech, to start speaking before the whole sentence is synthesized.
 - Re-ingest automatically: a CI job that runs `make ingest` whenever `data/policies/` changes on `main`.
-- Portal sign-in: the backend already validates Zitadel ID tokens (`app/auth.py`); the frontend login isn't wired yet.
 - Move deployment secrets from plain Cloud Run variables to Secret Manager.
 
 ---

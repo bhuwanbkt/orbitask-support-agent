@@ -24,7 +24,7 @@ function describe(step: StepEvent): string | null {
       return d.intent ? `${String(d.intent).replace(/_/g, " ")}${d.action ? ` · ${String(d.action).replace(/_/g, " ")}` : ""}` : null;
     case "verify_identity":
       if (d.result === "needs_factors") return "waiting for your details";
-      if (d.result === "already_verified") return `verified (${d.method === "portal_session" ? "signed in" : "this session"})`;
+      if (d.result === "already_verified") return "verified (this session)";
       // Show exactly what was checked / heard, so a voice customer can trust it (the speech transcript may differ).
       if (d.result === "awaiting_readback" && d.heard) {
         const h = d.heard as Record<string, string>;

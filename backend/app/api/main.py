@@ -28,7 +28,6 @@ from sse_starlette.sse import EventSourceResponse
 from app.agent.graph import run_turn
 from app.api.deps import Container, build_container, warm_retriever
 from app.api.ratelimit import client_key, get_limiter
-from app.auth import optional_claims
 from app.config import Settings, get_settings
 from app.tools.faults import FaultMode
 
@@ -139,7 +138,6 @@ async def health(c: Container = Depends(container)) -> dict[str, Any]:
                   "ready": bool(s.api_key(s.voice_provider)), "available": s.voice_providers_available()},
         "config": {"ok": report.ok, "errors": report.errors, "warnings": report.warnings},
         "sessions": "redis" if s.redis_url else "memory",
-        "auth": "zitadel" if s.zitadel_issuer else "disabled",
     }
 
 
@@ -159,13 +157,11 @@ async def get_session(session_id: str, c: Container = Depends(container)) -> dic
 
 
 @app.post("/api/chat")
-async def chat(body: ChatRequest, request: Request, authorization: str | None = Header(default=None),
-               c: Container = Depends(container)) -> EventSourceResponse:
+async def chat(body: ChatRequest, request: Request, c: Container = Depends(container)) -> EventSourceResponse:
     s = c.deps.settings
     if not get_limiter(s.rate_limit_per_minute, s.rate_limit_per_day).allow(
             client_key(request.headers, request.client.host if request.client else None)):
         raise HTTPException(429, "Too many messages. Please wait a minute and try again.")
-    claims = optional_claims(authorization, c.deps.settings)
     queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
 
     async def emit(event: dict[str, Any]) -> None:
@@ -175,7 +171,7 @@ async def chat(body: ChatRequest, request: Request, authorization: str | None = 
         try:
             if body.language is not None:
                 await set_session_language(c.deps.sessions, body.session_id, body.language)
-            await run_turn(c.deps, c.graph, body.session_id, body.message, body.mode, claims, emit)
+            await run_turn(c.deps, c.graph, body.session_id, body.message, body.mode, emit=emit)
         finally:
             await queue.put(None)
 
