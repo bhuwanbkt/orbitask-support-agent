@@ -1,7 +1,8 @@
-# syntax=docker/dockerfile:1
-# Backend image: FastAPI + LangGraph agent. Build from the REPO ROOT (it needs data/):
-#   docker build -f backend/Dockerfile -t orbitask-backend .
+# Backend image: FastAPI + LangGraph agent. Lives at the repo root because it needs backend/ and data/:
+#   docker build -t orbitask-backend .
+# (Cloud Build's GitHub deploys use the Dockerfile's folder as the build context, so it must be here.)
 # Runs on Cloud Run as-is: listens on $PORT (default 8080), non-root, model baked in.
+# Plain Dockerfile syntax (no BuildKit cache mounts), so any builder works, including Cloud Build.
 
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -16,8 +17,7 @@ WORKDIR /app/backend
 
 # 1) Dependencies only (cached layer: rebuilt only when pyproject/uv.lock change)
 COPY backend/pyproject.toml backend/uv.lock* ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-    if [ -f uv.lock ]; then uv sync --frozen --no-dev --no-install-project; \
+RUN if [ -f uv.lock ]; then uv sync --frozen --no-dev --no-install-project; \
     else uv sync --no-dev --no-install-project; fi
 
 # 2) Pre-download the embedding model so cold starts don't fetch ~130 MB
@@ -28,8 +28,7 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding('${EMBEDDINGS_
 COPY backend/app ./app
 COPY backend/prompts ./prompts
 COPY data /app/data
-RUN --mount=type=cache,target=/root/.cache/uv \
-    if [ -f uv.lock ]; then uv sync --frozen --no-dev; else uv sync --no-dev; fi
+RUN if [ -f uv.lock ]; then uv sync --frozen --no-dev; else uv sync --no-dev; fi
 
 # 4) Run as an unprivileged user
 RUN useradd --create-home --uid 10001 app && chown -R app:app /app /opt/models

@@ -11,7 +11,7 @@ services:
   backend:
     build:
       context: .
-      dockerfile: backend/Dockerfile
+      dockerfile: Dockerfile
     image: orbitask-backend
     env_file: .env
     environment:
