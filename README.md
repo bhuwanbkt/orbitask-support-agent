@@ -5,7 +5,8 @@ A customer-support AI agent for **Orbitask**, a fictional project-management Saa
 (refunds, plan changes, seats, renewals). Orbi always verifies who they are first and always asks before changing
 anything.
 
-- **Live demo:** _coming soon_
+- **Live demo:** https://orbitask-support.vercel.app (frontend on Vercel, backend on Google Cloud Run; the first
+  request after an idle period may take a few seconds while the server starts)
 - **Video walkthrough:** _coming soon_
 
 <p>
@@ -220,6 +221,8 @@ that can be canaried (`PROMPT_VERSIONS=answer=v2+v3:10%`) and compared in the ag
   but the call can feel clumsier than on Deepgram.
 - **OpenAI as chat model and embeddings** is supported in configuration but hasn't been run end to end; Groq,
   Gemini and fastembed are the tested setup.
+- **Cold starts on the live demo:** the backend scales to zero when idle. A fresh instance answers immediately but
+  uses keyword search until the embedding model has loaded; the health endpoint shows `retrieval.state`.
 
 ### Next steps
 
@@ -228,6 +231,9 @@ that can be canaried (`PROMPT_VERSIONS=answer=v2+v3:10%`) and compared in the ag
 - A shared speech-to-speech layer: move Gemini's safety nets out of `gemini_live.py` so other realtime models
   (e.g. OpenAI Realtime) get the same guarantees through a small adapter.
 - Deepgram's streaming text-to-speech, to start speaking before the whole sentence is synthesized.
+- Re-ingest automatically: a CI job that runs `make ingest` whenever `data/policies/` changes on `main`.
+- Portal sign-in: the backend already validates Zitadel ID tokens (`app/auth.py`); the frontend login isn't wired yet.
+- Move deployment secrets from plain Cloud Run variables to Secret Manager.
 
 ---
 
