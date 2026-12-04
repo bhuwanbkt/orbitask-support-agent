@@ -100,6 +100,10 @@ class ActionService:
         # same key passed to the billing provider.)
         self._executed: dict[str, ActionResult] = {}
 
+    def reset(self) -> None:
+        """Forget past confirmations (used with CRM.reset when the demo data is restored)."""
+        self._executed.clear()
+
     def _ticket(self, ws: Workspace, identity: Identity, team: str, summary: str) -> str:
         ticket_id = self.crm.next_ticket_id()
         self.crm.mutate(ws.workspace_id, lambda w: w.tickets.append(

@@ -188,10 +188,19 @@ class CRM:
     def __init__(self, data_path: str | Path, clock: Clock = date.today) -> None:
         self._clock = clock
         self._lock = threading.Lock()
-        raw = json.loads(Path(data_path).read_text(encoding="utf-8"))
-        today = clock()
+        self._data_path = Path(data_path)
+        self._load()
+
+    def _load(self) -> None:
+        raw = json.loads(self._data_path.read_text(encoding="utf-8"))
+        today = self._clock()
         self._workspaces = {w["workspace_id"]: _parse_workspace(w, today) for w in raw["workspaces"]}
         self._ticket_seq = 1000
+
+    def reset(self) -> None:
+        """Back to the demo data on disk (refunds, plan changes and tickets undone). Admin-only, for demos."""
+        with self._lock:
+            self._load()
 
     @property
     def today(self) -> date:

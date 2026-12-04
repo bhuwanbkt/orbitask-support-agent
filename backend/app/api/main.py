@@ -260,6 +260,18 @@ async def set_vector_fault(body: VectorFaultRequest, c: Container = Depends(cont
     return await get_faults(c)
 
 
+@app.post("/api/admin/demo/reset", dependencies=[Depends(require_admin)])
+async def reset_demo(c: Container = Depends(container)) -> dict[str, Any]:
+    """Restore the demo customers (undo refunds, plan changes, seats) and clear every simulated failure."""
+    c.deps.crm.reset()
+    c.deps.actions.reset()
+    c.deps.faults.reset()
+    c.deps.llm.simulate = None
+    c.deps.retriever.simulate_down = False
+    log.info("admin: demo data reset")
+    return {"reset": True, **(await get_faults(c))}
+
+
 @app.delete("/api/admin/faults", dependencies=[Depends(require_admin)])
 async def clear_faults(c: Container = Depends(container)) -> dict[str, Any]:
     c.deps.faults.reset()

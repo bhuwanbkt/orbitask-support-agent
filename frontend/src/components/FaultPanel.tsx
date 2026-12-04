@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { clearFaults, forceToolFault, setLLMFault, setToolFailRate, setVectorFault } from "@/lib/api";
+import { clearFaults, forceToolFault, resetDemo, setLLMFault, setToolFailRate, setVectorFault } from "@/lib/api";
 
 const TOOLS = [
   { id: "verify_identity", label: "Identity" },
@@ -78,6 +78,10 @@ export function FaultPanel({ open, onClose }: { open: boolean; onClose: () => vo
       <button onClick={() => run("All faults cleared", () => clearFaults(token))}
         className="w-full rounded-md bg-stone-900 px-2 py-1.5 text-xs font-medium text-white hover:bg-stone-700">
         Clear all
+      </button>
+      <button onClick={() => run("Demo data reset: refunds and plan changes undone, failures cleared", () => resetDemo(token))}
+        className="mt-1.5 w-full rounded-md border border-stone-300 px-2 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100">
+        Reset demo data
       </button>
       {note && <p className="mt-2 text-xs text-stone-500">{note}</p>}
     </div>

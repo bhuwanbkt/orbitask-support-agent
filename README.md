@@ -10,7 +10,7 @@ anything.
 - **Video walkthrough:** _coming soon_
 
 <p>
-<img alt="CI" src="https://img.shields.io/badge/CI-lint%20%C2%B7%20561%20tests%20%C2%B7%20retrieval%20gates%20%C2%B7%20agent%20eval-2ea44f">
+<img alt="CI" src="https://img.shields.io/badge/CI-lint%20%C2%B7%20562%20tests%20%C2%B7%20retrieval%20gates%20%C2%B7%20agent%20eval-2ea44f">
 </p>
 
 ---
@@ -44,7 +44,8 @@ Pick a demo customer from the top bar, or type their details when Orbi asks:
 | Bill, Enterprise in grace period | `bill@initech.example` · `WS-812990` | "Add 5 seats" → blocked |
 
 All companies, people, prices and policies are fictional (`.example` domains). Actions really change the mock data
-(after Maya's refund she's on Free), and it resets whenever the server restarts.
+(after Maya's refund she's on Free). It resets when the server restarts, or with
+**Reset demo data** in the Simulate failures panel.
 
 On the live demo, the **Simulate failures** panel needs the admin token (`APP_ADMIN_TOKEN`), so visitors can't break
 the demo for others; locally it works without one.
@@ -207,7 +208,7 @@ billed.
 
 | Layer | What | Where |
 |---|---|---|
-| **561 tests** | business rules, verification and lockout, account switching, chunking, routing rules, grounding, voice behaviour (echo, goodbye, streaming turns, interruptions), prompt-version lock, `.env.example` ↔ settings sync | `backend/tests/` |
+| **562 tests** | business rules, verification and lockout, account switching, chunking, routing rules, grounding, voice behaviour (echo, goodbye, streaming turns, interruptions), prompt-version lock, `.env.example` ↔ settings sync | `backend/tests/` |
 | **Invariants** | for every customer × role × action: nothing changes before a confirmed preview, only the verified workspace can change, only Owners and Billing Admins change billing, a repeated confirmation changes nothing; unverified customers can never act; secrets are always redacted | `tests/test_invariants.py` |
 | **Retrieval eval** | 30 covered + 6 not-covered questions: Hit@5 100%, MRR 0.98, not-covered rejected 100%, covered wrongly rejected 0% (keyword fallback: Hit@5 100%, MRR 0.87) | `evals/datasets/retrieval.jsonl` |
 | **Agent eval** | 23 scripted conversations against the real model, gated on pass rate ≥ 85% and groundedness ≥ 95% | `evals/datasets/agent.jsonl` |

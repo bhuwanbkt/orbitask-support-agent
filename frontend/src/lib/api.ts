@@ -95,3 +95,7 @@ export const setVectorFault = (token: string, down: boolean) =>
 
 export const clearFaults = (token: string) =>
   json("/api/admin/faults", { method: "DELETE", headers: adminHeaders(token) });
+
+/** Restores the demo customers (undoes refunds, plan changes, seats) and clears all simulated failures. */
+export const resetDemo = (token: string) =>
+  json("/api/admin/demo/reset", { method: "POST", headers: adminHeaders(token) });

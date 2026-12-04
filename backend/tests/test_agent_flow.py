@@ -378,6 +378,22 @@ def test_newest_detail_wins_before_verification(deps: AgentDeps):
 
 # --------------------------------------------------------- edge cases (docs/edge-cases.md)
 
+def test_reset_demo_data_undoes_a_refund(deps: AgentDeps):
+    """Admin "Reset demo data": between demo takes, Maya's refund is available again and failures are cleared."""
+    from types import SimpleNamespace
+
+    from app.api.main import reset_demo
+
+    graph = build_agent(deps)
+    _maya_refund_pending(deps, graph)
+    done = turn(deps, graph, "yes, refund it")
+    assert deps.crm.get("WS-104233").refunds and deps.crm.get("WS-104233").tier == "free", done["answer"]
+    deps.llm.simulate = "all_down"
+    out = asyncio.run(reset_demo(SimpleNamespace(deps=deps)))
+    assert out["reset"] is True and out["llm"] == "none"
+    assert not deps.crm.get("WS-104233").refunds and deps.crm.get("WS-104233").tier == "pro"
+
+
 def _maya_refund_pending(deps: AgentDeps, graph) -> None:
     turn(deps, graph, "I'd like a refund on my annual plan")
     out = turn(deps, graph, "maya@brightline.example WS-104233")
