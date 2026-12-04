@@ -7,7 +7,6 @@ anything.
 
 - **Live demo:** https://orbitask-support.vercel.app (frontend on Vercel, backend on Google Cloud Run; the first
   request after an idle period may take a few seconds while the server starts)
-- **Video walkthrough:** _coming soon_
 
 <p>
 <img alt="CI" src="https://img.shields.io/badge/CI-lint%20%C2%B7%20562%20tests%20%C2%B7%20retrieval%20gates%20%C2%B7%20agent%20eval-2ea44f">
