@@ -33,6 +33,39 @@ GREETING = ("Hi, I'm Orbi, Orbitask's AI assistant. I can help with billing, pla
             "account changes I'll verify you first. If you'd rather not say personal details out loud, you can type "
             "them in the chat.")
 GOODBYE = "Goodbye, and thanks for contacting Orbitask!"
+
+
+def greeting(name: str | None = None, workspace: str | None = None, confirm_phrase: str | None = None) -> str:
+    """The call's opening. Someone already verified in this chat (typed, then started a call) is told so, plus any
+    change still waiting for their answer.
+
+    Local test: after verifying and getting a refund preview in chat, the call opened with "for account changes I'll
+    verify you first"; the customer began "You already had my…" and that fragment was taken as a no.
+    """
+    if not name:
+        return GREETING
+    first = name.split()[0]
+    text = (f"Hi {first}, I'm Orbi, Orbitask's AI assistant. You're already verified for {workspace} in this chat, "
+            "so you don't need to give your details again.")
+    if confirm_phrase:
+        text += (f" The change we discussed is still waiting for your answer: say \"{confirm_phrase}\" to go ahead, "
+                 "or \"no\" to cancel it.")
+    return text
+
+
+async def opening_for(deps: object, session_id: str) -> str:
+    """greeting() for this session: who is verified, and any change waiting for a yes."""
+    identity = getattr(deps, "identity", None)
+    current = identity.current(session_id) if identity is not None else None
+    if current is None:
+        return GREETING
+    session = await deps.sessions.get(session_id)  # type: ignore[attr-defined]
+    action = (session.pending_action or {}).get("action")
+    phrase = None
+    if action:
+        from app.agent.router import CONFIRM_PHRASE  # local import: the agent package imports this module
+        phrase = CONFIRM_PHRASE.get(action, "yes")
+    return greeting(current.name, current.workspace_name, phrase)
 _GOODBYE_WORDS = {"bye", "goodbye", "good", "that's", "thats", "that", "is", "all", "thanks", "thank", "you", "ok",
                   "okay", "no", "nope", "i'm", "im", "i", "am", "for", "now", "see", "ya", "then", "so", "alright",
                   "right", "cool", "great"}

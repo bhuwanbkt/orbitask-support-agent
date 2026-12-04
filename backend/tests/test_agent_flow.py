@@ -240,6 +240,39 @@ def test_goodbye_in_chat_cancels_the_waiting_change_and_offers_end_session(deps:
     assert not deps.crm.get("WS-104233").refunds and "Done" not in late_yes["answer"]
 
 
+def test_call_greeting_knows_chat_verification_and_waiting_change(deps: AgentDeps):
+    """Local test: verified and previewed a refund in chat, then started a call; the call said "I'll verify you
+    first", the customer began "You already had my…", and that fragment cancelled the refund."""
+    from app.voice.conversation import GREETING, opening_for
+
+    graph = build_agent(deps)
+    assert asyncio.run(opening_for(deps, "sess-0001")) == GREETING  # nobody verified yet
+    _maya_refund_pending(deps, graph)
+    opening = asyncio.run(opening_for(deps, "sess-0001"))
+    assert opening.startswith("Hi Maya") and "AI assistant" in opening and "already verified" in opening
+    assert '"yes, refund it"' in opening
+
+
+def test_a_fragment_is_not_a_decline():
+    from app.agent.router import confirmation_is_clear
+
+    assert not confirmation_is_clear("You already had my", "decline")
+    for text in ("no", "no thanks", "don't do it", "cancel that", "never mind", "I'd rather not", "forget it"):
+        assert confirmation_is_clear(text, "decline"), text
+    assert not confirmation_is_clear("no wait, yes", "decline")
+    assert confirmation_is_clear("नहीं", "decline")  # a Hindi / Nepali no still counts
+
+
+def test_voice_decline_is_judged_on_the_customers_own_words(deps: AgentDeps):
+    """Gemini rewrites what it heard: a model-written "no" over the customer's fragment must not cancel."""
+    graph = build_agent(deps)
+    _maya_refund_pending(deps, graph)
+    asyncio.run(run_turn(deps, graph, "sess-0001", "no, don't", "voice", None, False, "You already had my"))
+    assert asyncio.run(deps.sessions.get("sess-0001")).pending_action  # still waiting, Orbi asks again
+    asyncio.run(run_turn(deps, graph, "sess-0001", "no, don't", "voice", None, False, "no, don't do it"))
+    assert asyncio.run(deps.sessions.get("sess-0001")).pending_action is None
+
+
 def test_verified_question_about_invoice_number_is_not_verification(deps: AgentDeps):
     """Live voice test: "I need the invoice number" after verifying got "You're already verified"."""
     graph = build_agent(deps)

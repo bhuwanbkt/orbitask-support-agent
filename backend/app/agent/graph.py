@@ -317,7 +317,11 @@ def build_agent(deps: AgentDeps) -> Any:
                     route = rule_based_route(message)
                     state.setdefault("degraded", []).append("router_rules")
             same_action_again = route.intent == "account_action" and route.action == pending.get("action") if pending else False
-            if pending and (route.intent in {"confirm", "decline"} and not confirmation_is_clear(message, route.intent)
+            # Judge a yes / no on the customer's OWN words: the Gemini voice passes its own rewrite as the message
+            # (a fragment like "You already had my…" must not become a no because the model reworded it).
+            heard = state.get("heard_text") or ""
+            said = heard if heard and not has_non_latin_script(heard) else message
+            if pending and (route.intent in {"confirm", "decline"} and not confirmation_is_clear(said, route.intent)
                             or is_hedged_reply(message) and (route.intent in {"confirm", "decline"} or same_action_again)
                             or is_vague_reply(message)):
                 # Questions ("ok, how long does it take?") are answered and the action keeps waiting; a different

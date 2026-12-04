@@ -204,6 +204,11 @@ _HEDGE = re.compile(
     r"which|maybe|not sure|hold on|later)\b", re.I)
 _YES_WORD = re.compile(r"\b(yes|yeah|yep|sure|ok|okay|go ahead|do it|confirm)\b", re.I)
 _NO_WORD = re.compile(r"\b(no|nope|nah|don'?t|cancel|stop)\b", re.I)
+_NEGATED_YES = re.compile(r"\b(don'?t|do not|not|never)\s+(do it|go ahead|confirm)\b", re.I)
+# A decline must actually say no. Local voice test: the fragment "You already had my…" was routed as a decline
+# and cancelled a waiting refund.
+_DECLINE_WORD = re.compile(r"\b(no|nope|nah|don'?t|do not|cancel|stop|never ?mind|forget (it|that)|not now|leave it|"
+                           r"skip( it)?|pass|negative|rather not|not interested|changed my mind)\b", re.I)
 
 
 def _plain(text: str) -> str:
@@ -315,7 +320,11 @@ def confirmation_is_clear(text: str, intent: str) -> bool:
     if intent == "confirm":
         return not _HEDGE.search(text) and not _NO_WORD.search(_plain(text).removeprefix("no problem"))
     if intent == "decline":
-        return not (_YES_WORD.search(text) and _NO_WORD.search(text))
+        # "don't do it" is a plain no, not a mix of "do it" and "don't".
+        mixed = bool(_YES_WORD.search(_NEGATED_YES.sub(" ", text)) and _NO_WORD.search(text))
+        if has_non_latin_script(text):
+            return not mixed  # Hindi / Nepali "नहीं": no English no-word to find, so the router's reading stands
+        return bool(_DECLINE_WORD.search(text)) and not mixed
     return True
 
 

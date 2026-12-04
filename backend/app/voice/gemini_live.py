@@ -29,7 +29,7 @@ from app.agent import prompts
 from app.agent.graph import record_voice_exchange, run_turn
 from app.agent.router import CONFIRM_PHRASE
 from app.voice.audio import b64_to_pcm16, pcm16_to_b64, resample
-from app.voice.conversation import GREETING, IDLE_END_S, IDLE_PROMPT_S, SILENCE_ENDED, is_goodbye, spoken_chat_reply
+from app.voice.conversation import IDLE_END_S, IDLE_PROMPT_S, SILENCE_ENDED, is_goodbye, opening_for, spoken_chat_reply
 
 log = logging.getLogger("orbitask.voice.gemini")
 
@@ -158,10 +158,11 @@ async def run_gemini_voice(ws: Any, container: Any, session_id: str,
         cancelled: set[str] = set()
         started_at = time.monotonic()
         # G1: greet first, with the AI disclosure and the tip to type sensitive details (voice_instructions, v2 and later).
-        # Same words as the Deepgram voice (app.voice.conversation.GREETING).
+        # Same words as the Deepgram voice (app.voice.conversation.opening_for): knows if they verified in chat.
+        opening = await opening_for(container.deps, session_id)
         await upstream.send(json.dumps(client_text(
             f"(The call just started. Greet the customer once with exactly this, translated if the LANGUAGE line isn't "
-            f"English, and nothing else: \"{GREETING}\")")))
+            f"English, and nothing else: \"{opening}\")")))
 
         def active() -> None:
             """The CUSTOMER did something: restart the silence clock and allow a new "are you still there?"."""

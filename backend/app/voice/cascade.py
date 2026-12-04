@@ -40,6 +40,7 @@ from app.voice.conversation import (  # noqa: F401
     is_echo,
     is_goodbye,
     is_hold_request,
+    opening_for,
     spoken_chat_reply,
 )
 from app.voice.text import split_for_speech
@@ -267,7 +268,7 @@ class CascadeVoiceSession:
         await self.speak(answer, item_id)
 
     async def greet(self) -> None:
-        await self.speak(GREETING, uuid.uuid4().hex[:12])
+        await self.speak(await opening_for(getattr(self.c, "deps", None), self.session_id), uuid.uuid4().hex[:12])
 
     async def say_goodbye(self, item_id: str) -> None:
         """Like the Gemini voice's end_call: say goodbye, drop a change still waiting for a yes, hang up."""
