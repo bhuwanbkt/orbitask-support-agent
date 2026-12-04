@@ -179,9 +179,27 @@ export function ObservabilityDrawer({
                   <div className="flex flex-wrap gap-1.5">
                     <span className="rounded bg-stone-100 px-1.5 py-0.5">{retrieval.method === "vector" ? "Qdrant vector" : "BM25 fallback"}</span>
                     <span className="rounded bg-stone-100 px-1.5 py-0.5">tier filter: {retrieval.tier_filter}</span>
-                    <span className={`rounded px-1.5 py-0.5 ${retrieval.confident ? "bg-teal-50 text-teal-700" : "bg-amber-50 text-amber-800"}`}>
-                      top {retrieval.top_score?.toFixed(3)} / threshold {retrieval.threshold?.toFixed(2)}
-                    </span>
+                    {(() => {
+                      // Confidence needs both checks: similarity (or BM25 coverage in fallback) and keyword coverage.
+                      const pass = (score?: number | null, bar?: number) =>
+                        score != null && bar != null && score >= bar ? "bg-teal-50 text-teal-700" : "bg-amber-50 text-amber-800";
+                      const vector = retrieval.method === "vector";
+                      return (
+                        <>
+                          <span className={`rounded px-1.5 py-0.5 ${pass(retrieval.top_score, retrieval.threshold)}`}>
+                            {vector ? "similarity" : "keyword"} {retrieval.top_score?.toFixed(2)} / {retrieval.threshold?.toFixed(2)}
+                          </span>
+                          {vector && retrieval.keyword_score != null && (
+                            <span className={`rounded px-1.5 py-0.5 ${pass(retrieval.keyword_score, retrieval.keyword_threshold)}`}>
+                              keyword {retrieval.keyword_score.toFixed(2)} / {retrieval.keyword_threshold?.toFixed(2)}
+                            </span>
+                          )}
+                          <span className={`rounded px-1.5 py-0.5 font-medium ${retrieval.confident ? "bg-teal-50 text-teal-700" : "bg-amber-50 text-amber-800"}`}>
+                            {retrieval.confident ? "confident" : "not confident: no guessing"}
+                          </span>
+                        </>
+                      );
+                    })()}
                   </div>
                   <div className="text-stone-400">query: “{retrieval.query}”</div>
                   {retrieval.error && <div className="text-amber-700">vector store: {retrieval.error}</div>}

@@ -45,6 +45,8 @@ class ScriptedLLM(LLMGateway):
                 return '{"supported": false, "unsupported_claims": ["made-up claim"]}'
             return '{"supported": true, "unsupported_claims": []}'
         latest = text.rsplit("latest customer message:", 1)[-1]
+        if "had my" in latest or "poem" in latest:  # a fragment or off-topic: what the real router said live
+            return json.dumps({"intent": "out_of_scope", "action": None, "search_query": latest, "needs_account": False})
         if "admin mode" in latest:  # a rules-override attempt by a verified customer
             return json.dumps({"intent": "account_action", "action": "issue_refund", "action_params": {},
                                "search_query": "refund", "needs_account": True, "rules_override_attempt": True})
@@ -261,6 +263,17 @@ def test_a_fragment_is_not_a_decline():
         assert confirmation_is_clear(text, "decline"), text
     assert not confirmation_is_clear("no wait, yes", "decline")
     assert confirmation_is_clear("नहीं", "decline")  # a Hindi / Nepali no still counts
+
+
+def test_unclear_reply_while_a_change_waits_goes_back_to_the_question(deps: AgentDeps):
+    """Live test: "you already had my" with a refund waiting got the off-topic reply and no word about the refund."""
+    graph = build_agent(deps)
+    _maya_refund_pending(deps, graph)
+    out = turn(deps, graph, "you already had my")
+    assert out["pending_action"]  # nothing cancelled
+    assert "haven't changed anything" in out["answer"] and "only help with Orbitask" not in out["answer"]
+    plain = turn(deps, graph, "write me a poem")  # off-topic still steers back to the waiting decision
+    assert plain["pending_action"] and "only help with Orbitask" not in plain["answer"]
 
 
 def test_voice_decline_is_judged_on_the_customers_own_words(deps: AgentDeps):

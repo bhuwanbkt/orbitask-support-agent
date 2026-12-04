@@ -41,6 +41,9 @@ export interface RetrievalInfo {
   method?: string;
   top_score?: number;
   threshold?: number;
+  /** Vector mode: the second check (keyword coverage of the same query) and its bar. */
+  keyword_score?: number | null;
+  keyword_threshold?: number;
   confident?: boolean;
   error?: string | null;
   hits?: { chunk_id: string; section: string; score: number }[];

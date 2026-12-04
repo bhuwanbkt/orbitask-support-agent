@@ -541,7 +541,8 @@ def build_agent(deps: AgentDeps) -> Any:
 
             info = {"query": query, "tier_filter": tier or "none", "method": result.method,
                     "top_score": result.top_score, "threshold": result.threshold, "confident": result.confident,
-                    "keyword_score": result.keyword_score, "error": result.error,
+                    "keyword_score": result.keyword_score, "keyword_threshold": deps.settings.rag_lexical_min_score,
+                    "error": result.error,
                     "hits": [{"chunk_id": c.chunk_id, "section": c.section, "score": c.score} for c in result.chunks]}
             trace.retrieval = info
             step.detail = {"method": result.method, "top_score": result.top_score, "confident": result.confident}
@@ -621,6 +622,14 @@ def build_agent(deps: AgentDeps) -> Any:
         if state.get("reply"):
             await trace.emit({"type": "token", "text": state["reply"]})
             return {"answer": state["reply"]}
+        if intent == "out_of_scope" and state.get("pending_action"):
+            # Live test: "you already had my" while a refund waited got "I can only help with Orbitask…", with no
+            # word about the refund. Something unclear during a yes/no question goes back to that question.
+            pa = state["pending_action"]
+            phrase = CONFIRM_PHRASE.get(pa.get("action", "")) if state.get("mode") == "voice" else None
+            text = prompts.clarify_confirmation(pa.get("preview", ""), phrase=phrase)
+            await trace.emit({"type": "token", "text": text})
+            return {"answer": text, "canned": True}
         if intent == "out_of_scope" and state.get("mode") == "voice" and len(state["message"].split()) <= 3:
             # A few mis-heard words ("Beling question." for "billing question") aren't off-topic: ask again.
             await trace.emit({"type": "token", "text": prompts.SAY_MORE})
