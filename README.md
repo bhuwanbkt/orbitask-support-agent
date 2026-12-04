@@ -25,7 +25,9 @@ anything.
 | **Grounded answers (RAG)** | 18 policy documents, chunked by heading, in Qdrant with a tier filter (Free / Pro / Enterprise). Answers cite their sources, and a second check rejects drafts that aren't backed by them. |
 | **Account actions, decided in code** | Refunds, upgrades, seats, renewals, downgrades, SLA credits and password resets. Eligibility and amounts come from deterministic business rules, never the model. Money moves only after an explicit "yes" (by voice, the exact phrase "yes, refund it"). |
 | **Confidence and escalation** | If the docs don't clearly cover a question, Orbi says so and offers a human instead of guessing. Refunds over $500 and Enterprise changes go to the right team with a ticket number. |
-| **Observability drawer** | Every reply can be inspected: each step of the agent, retrieval scores, the policy check, every model call with latency, tokens and cost, and for voice what the customer said versus what the agent answered. |
+| **Observability drawer** | Every reply can be inspected: each step of the agent, retrieval scores, the policy check, every model call with its prompt trace, latency, tokens and cost, and for voice what the customer said versus what the agent answered. Prompts are shown on purpose for this demo; a production deployment would show them to admins only. |
+| **Sessions that end safely** | Verification lasts 60 minutes after the last activity. When a call ends or the customer says goodbye, anything waiting for a "yes" is cancelled and the app offers **End session**. Silence on a call, or 10 idle minutes in a verified chat, closes the session automatically, and "New session" in one tab resets every open tab. |
+| **Reply language** | Answers in English, Hindi, Nepali or Spanish (picker in the top bar), in chat and voice. Policy facts, amounts and invoice numbers stay exact. |
 | **Resilience** | Main model → smaller fallback → backup provider; a circuit breaker for exhausted quotas; keyword search if the vector database is down; tool retries; a **Simulate failures** panel to show all of it live. |
 
 ### Try it
@@ -41,7 +43,11 @@ Pick a demo customer from the top bar, or type their details when Orbi asks:
 | Jo, Free | `jo@pixelpals.example` · `WS-608551` | "Upgrade us to Pro" |
 | Bill, Enterprise in grace period | `bill@initech.example` · `WS-812990` | "Add 5 seats" → blocked |
 
-All companies, people, prices and policies are fictional (`.example` domains).
+All companies, people, prices and policies are fictional (`.example` domains). Actions really change the mock data
+(after Maya's refund she's on Free), and it resets whenever the server restarts.
+
+On the live demo, the **Simulate failures** panel needs the admin token (`APP_ADMIN_TOKEN`), so visitors can't break
+the demo for others; locally it works without one.
 
 ---
 
@@ -173,9 +179,27 @@ Every setting is documented in [`.env.example`](.env.example). Useful commands:
 |---|---|
 | `make test` | backend tests |
 | `make lint` | ruff + mypy |
-| `make llm-check` | checks that each chat model (main, fallback, backup) answers |
+| `make ingest` | chunk the policies and load them into Qdrant (`QDRANT_URL`) |
+| `cd backend && uv run python -m app.llm_check` | checks that each chat model (main, fallback, backup) answers |
 | `cd backend && uv run python -m evals.run retrieval --gate` | retrieval quality gate |
 | `cd backend && uv run python -m evals.run agent --gate` | agent eval with real model calls (needs `GROQ_API_KEY`) |
+
+## Deployment
+
+The live demo runs on free tiers, and every push to `main` redeploys both halves:
+
+| Part | Where | Notes |
+|---|---|---|
+| Frontend | Vercel | Root directory `frontend`; `NEXT_PUBLIC_API_URL` points at the backend |
+| Backend | Google Cloud Run | Built from the root `Dockerfile` by Cloud Build on each push; 2 GiB, 1 instance max, scales to zero; 60-minute request timeout and session affinity for voice WebSockets |
+| Vector database | Qdrant Cloud (free cluster) | Loaded once with `make ingest`; run it again after changing `data/policies/` |
+| Sessions | Upstash Redis (free) | `REDIS_URL`; chat and voice share one session record |
+
+Secrets (model keys, `REDIS_URL`, `QDRANT_API_KEY`, `APP_ADMIN_TOKEN`) are Cloud Run variables and never reach the
+browser. `APP_CORS_ORIGINS` lists the Vercel domain. Each visitor gets 20 messages or calls a minute and 100 a day,
+and voice calls are capped at 5 minutes on the live demo (`RATE_LIMIT_PER_DAY`, `VOICE_MAX_MINUTES_PER_SESSION`).
+When a free quota runs out, chat falls back to the next model and voice ends the call with a message; nothing is
+billed.
 
 ---
 
@@ -188,7 +212,7 @@ Every setting is documented in [`.env.example`](.env.example). Useful commands:
 | **Retrieval eval** | 30 covered + 6 not-covered questions: Hit@5 100%, MRR 0.98, not-covered rejected 100%, covered wrongly rejected 0% (keyword fallback: Hit@5 100%, MRR 0.87) | `evals/datasets/retrieval.jsonl` |
 | **Agent eval** | 23 scripted conversations against the real model, gated on pass rate ≥ 85% and groundedness ≥ 95% | `evals/datasets/agent.jsonl` |
 | **CI** | every push: lint, types, tests, both retrieval gates, frontend type-check and build; agent eval when prompts or agent code change | `.github/workflows/ci.yml` |
-| **Edge-case log** | about 140 cases (confirmations, verification, account switching, abuse, failures, voice), each with where it's enforced and which test pins it. Many come from live chat and voice testing | [`docs/edge-cases.md`](docs/edge-cases.md) |
+| **Edge-case log** | about 145 cases (confirmations, verification, account switching, abuse, failures, voice), each with where it's enforced and which test pins it. Many come from live chat and voice testing | [`docs/edge-cases.md`](docs/edge-cases.md) |
 
 Prompts are versioned files (`backend/prompts/<name>/vN.md`) pinned by a lock file, so a change is a new version
 that can be canaried (`PROMPT_VERSIONS=answer=v2+v3:10%`) and compared in the agent eval.
@@ -214,7 +238,8 @@ that can be canaried (`PROMPT_VERSIONS=answer=v2+v3:10%`) and compared in the ag
 
 ### Known limits
 
-- **Sessions are in memory** unless `REDIS_URL` is set, so a restart forgets conversations. Production uses Redis.
+- **Locally, sessions are in memory** unless `REDIS_URL` is set, so a restart forgets conversations. The live demo
+  uses Redis. The per-visitor rate limits are counted in the server's memory, which is fine with one instance.
 - **Keyword-fallback margin is small:** the weakest covered question scores 0.41 against a 0.40 bar. It passes the
   gate, but adding more policy wording or synonyms would widen it.
 - **Gemini Live is a preview model:** occasionally it answers without calling the agent. The safety nets correct it,
@@ -222,7 +247,8 @@ that can be canaried (`PROMPT_VERSIONS=answer=v2+v3:10%`) and compared in the ag
 - **OpenAI as chat model and embeddings** is supported in configuration but hasn't been run end to end; Groq,
   Gemini and fastembed are the tested setup.
 - **Cold starts on the live demo:** the backend scales to zero when idle. A fresh instance answers immediately but
-  uses keyword search until the embedding model has loaded; the health endpoint shows `retrieval.state`.
+  uses keyword search until the embedding model has loaded (it can take a few minutes, because Cloud Run gives little
+  CPU between requests); the health endpoint shows `retrieval.state`. Instance-based billing would remove this.
 
 ### Next steps
 
@@ -256,4 +282,8 @@ data/
   mock/         demo customers and workspaces
 docs/
   edge-cases.md
+scripts/        migrate_env.py: brings an old .env up to date with .env.example
+Dockerfile      backend image (used by Cloud Run and docker compose)
+docker-compose.yml, docker-compose.full.yml
+Makefile        install, env, dev, test, lint, ingest
 ```
