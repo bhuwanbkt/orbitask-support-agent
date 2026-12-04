@@ -141,6 +141,8 @@ export type AgentEvent =
       pending_action: { action: string; preview?: string } | null;
       degraded: string[];
       trace: TraceSummary;
+      /** The customer said goodbye in chat: offer "End session". */
+      offer_end_session?: boolean;
     }
   | { type: "ping" };
 

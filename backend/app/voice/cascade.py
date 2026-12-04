@@ -69,6 +69,9 @@ def service_refused(exc: BaseException) -> bool:
 SendJson = Callable[[dict[str, Any]], Awaitable[None]]
 
 
+TIME_LIMIT_ENDED = "Voice time limit reached for this demo session. You can keep going in chat."
+
+
 class CascadeVoiceSession:
     """Subclasses provide `http` (an httpx client for their API), `transcribe` and `synthesize`."""
 
@@ -349,7 +352,7 @@ async def run_cascade_voice(ws: Any, container: Any, session_id: str, budget_s: 
         while True:
             timeout = deadline - time.monotonic()
             if timeout <= 0:
-                await send({"type": "error", "message": "Voice time limit reached for this demo session."})
+                await send({"type": "end", "reason": "time_limit", "message": TIME_LIMIT_ENDED})
                 return
             msg = await asyncio.wait_for(ws.receive_json(), timeout=timeout)
             kind = msg.get("type")
@@ -373,7 +376,7 @@ async def run_cascade_voice(ws: Any, container: Any, session_id: str, budget_s: 
                 return
             # "truncate" is a no-op here: the cascade has no model-side audio memory to trim.
     except TimeoutError:
-        await send({"type": "error", "message": "Voice time limit reached for this demo session."})
+        await send({"type": "end", "reason": "time_limit", "message": TIME_LIMIT_ENDED})
     finally:
         idle.cancel()
         await session.close()

@@ -156,6 +156,24 @@ async def get_session(session_id: str, c: Container = Depends(container)) -> dic
                          "method": identity.method} if identity else None}
 
 
+@app.post("/api/sessions/{session_id}/end")
+async def end_session(session_id: str, c: Container = Depends(container)) -> dict[str, bool]:
+    """The customer chose "End session" (after a call, or New session): sign them out on the server.
+
+    Clears the verified identity and anything waiting on it, and hides the conversation from every later
+    model call (same as saying "log me out" in chat). The browser then starts a new session ID.
+    """
+    was_verified = c.deps.identity.current(session_id) is not None
+    c.deps.identity.clear(session_id)
+    state = await c.deps.sessions.get(session_id)
+    state.pending_action = state.deferred_route = state.partial_ids = None
+    state.awaiting_readback = False
+    state.start_new_context()
+    await c.deps.sessions.save(state)
+    log.info("identity_event=end_session_button session=%s was_verified=%s", session_id, was_verified)
+    return {"ended": True, "was_verified": was_verified}
+
+
 @app.post("/api/chat")
 async def chat(body: ChatRequest, request: Request, c: Container = Depends(container)) -> EventSourceResponse:
     s = c.deps.settings

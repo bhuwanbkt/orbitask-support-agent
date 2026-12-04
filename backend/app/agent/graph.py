@@ -58,6 +58,7 @@ from app.agent.router import (
     read_back_answer,
     router_skip_flag_is_credible,
     rule_based_route,
+    bare_yes_no,
     says_already_gave_details,
     says_email_is_wrong,
     validate_route,
@@ -77,6 +78,7 @@ from app.tools.actions import ActionResult, ActionService, ActionStatus
 from app.tools.crm import CRM
 from app.tools.faults import FaultInjector, ToolError
 from app.tools.identity import Identity, IdentityService, VerifyStatus
+from app.voice.conversation import is_goodbye
 
 TOOL_TIMEOUT_S = 6.0
 log = logging.getLogger("orbitask.agent")
@@ -98,6 +100,8 @@ class AgentState(TypedDict, total=False):
     session_id: str
     mode: str                      # "chat" | "voice"
     message: str
+    earlier_identity_ended: bool   # a verification in this chat was ended (end session / switch)
+    offer_end_session: bool        # the customer said goodbye: the app offers "End session"
     history: list[dict[str, Any]]
     pending_action: dict[str, Any] | None
     deferred_route: dict[str, Any] | None  # request waiting on verification
@@ -140,6 +144,21 @@ def _identity_dict(identity: Identity | None) -> dict[str, Any] | None:
         return None
     return {"name": identity.name, "workspace_id": identity.workspace_id, "workspace_name": identity.workspace_name,
             "role": identity.role.value, "method": identity.method, "masked_email": identity.masked_email()}
+
+
+def _session_identity_context(deps: AgentDeps, session_id: str) -> dict[str, Any] | None:
+    """Who is verified in this chat, for answers that didn't load the account (e.g. "how was I verified?").
+
+    Live voice test: the customer asked how they were verified; the answer named their workspace ID, which
+    isn't in the policy SOURCES, so a correct answer was withheld twice.
+    """
+    identity = deps.identity.current(session_id)
+    if identity is None:
+        return None
+    return {"verified_in_this_chat": True, "name": identity.name, "workspace_name": identity.workspace_name,
+            "workspace_id": identity.workspace_id, "role": identity.role.value,
+            "verified_with": "the email address and workspace ID or invoice number they gave earlier in this chat",
+            "verification_lasts": "60 minutes after the last activity, or until the session is ended"}
 
 
 def _mentions_other_workspace(deps: AgentDeps, current: Identity, ids: dict[str, str]) -> bool:
@@ -231,6 +250,25 @@ def build_agent(deps: AgentDeps) -> Any:
                 return {"route": asdict(Route("already_verified", search_query=message, source="rules")),
                         "reply": prompts.already_verified(_identity_dict(current)),
                         "identity": _identity_dict(current), "degraded": state.get("degraded", [])}
+            if state.get("mode") == "chat" and is_goodbye(message):
+                # Local test: "Goodbye" in chat left a prepared refund waiting, and another tab's "yes" then ran it.
+                # Same as hanging up a call: drop whatever was waiting, and offer to end the session.
+                dropped = bool(pending)
+                step.detail = {"intent": "goodbye", "source": "rules", "cancelled_pending": dropped}
+                return {"route": asdict(Route("goodbye", search_query=message, source="rules")),
+                        "reply": prompts.goodbye(dropped), "pending_action": None, "deferred_route": None,
+                        "offer_end_session": True, "degraded": state.get("degraded", [])}
+            yn = bare_yes_no(message)
+            if yn == "yes" and last_reply and "?" in last_reply:
+                yn = None  # a yes to an offer ("…or I can connect you with a human agent?"): let the router read it
+            if yn and not pending and not state.get("awaiting_readback"):
+                # Local test: a "No" after the waiting refund had been cancelled went to policy search, and the
+                # model invented "I'm about to end this chat session. Close it now?" Nothing is waiting: say so.
+                step.detail = {"intent": "nothing_pending", "source": "rules"}
+                reply = (prompts.nothing_needed(state.get("mode") == "voice") if yn == "no"
+                         else prompts.NOTHING_TO_CONFIRM)
+                return {"route": asdict(Route("nothing_pending", search_query=message, source="rules")),
+                        "reply": reply, "degraded": state.get("degraded", [])}
             if needs_nothing_more(message) and not pending and not state.get("awaiting_readback"):
                 # A request still waiting for their details is kept; it simply isn't chased.
                 step.detail = {"intent": "nothing_needed", "source": "rules"}
@@ -414,6 +452,11 @@ def build_agent(deps: AgentDeps) -> Any:
                     ask = prompts.workspace_id_wrong_length(short) + " " + ask
                 if email_wrong:
                     ask = prompts.EMAIL_CLEARED
+                elif (not ids and state.get("earlier_identity_ended") and says_already_gave_details(state["message"])
+                      and not has_non_latin_script(state["message"])):
+                    # Local test: after the session was ended, "I am already verified" / "I provided it earlier"
+                    # got the same request for details three times with no reason.
+                    ask = prompts.VERIFICATION_ENDED + " " + ask
                 elif not ids.get("email") and (says_already_gave_details(state["message"]) or (
                         voice and (has_non_latin_script(state["message"])
                                    or looks_like_email_attempt(state["message"])))):
@@ -675,7 +718,8 @@ def build_agent(deps: AgentDeps) -> Any:
                                    sid, s.prompt_versions)
             system = answer_prompt.render(mode_rules=rules.render()) + f"\n\nLANGUAGE: {language_name(state.get('language'))}"
             answer_ref = f"{answer_prompt.ref}+{rules.ref}"
-            context = (f"SOURCES:\n{numbered}\n\nACCOUNT:\n{json.dumps(state.get('account'), default=str) if state.get('account') else '(not verified or not needed)'}"
+            account_ctx = state.get("account") or _session_identity_context(deps, sid)
+            context = (f"SOURCES:\n{numbered}\n\nACCOUNT:\n{json.dumps(account_ctx, default=str) if account_ctx else '(not verified or not needed)'}"
                        f"\n\nACTION RESULT:\n{json.dumps(action_result, default=str) if action_result else '(none)'}")
             msgs: list[BaseMessage] = [SystemMessage(system), SystemMessage(context)]
             for m in state.get("history", [])[-2 * s.session_history_turns:]:
@@ -724,6 +768,8 @@ def build_agent(deps: AgentDeps) -> Any:
             return {}
         async with trace.step("grounding_check", "Checking the answer against policy") as step:
             evidence = evidence_strings(state.get("sources", []), state.get("account"), state.get("action_result"), state["message"])
+            if (who := _session_identity_context(deps, state["session_id"])) is not None:
+                evidence.append(json.dumps(who))  # the customer's own workspace ID etc. aren't "made up"
             bad_numbers = unsupported_numbers(answer, evidence)
             issues: list[str] = [f"number not in sources: {n}" for n in bad_numbers]
             issues += action_consistency_issues(answer, state.get("action_result"))
@@ -769,7 +815,7 @@ def build_agent(deps: AgentDeps) -> Any:
     def after_understand(state: AgentState) -> str:
         intent = state["route"]["intent"]
         if intent in {"greeting", "out_of_scope", "clarify_confirmation", "voice_confirm_phrase", "readback_rejected",
-                      "repeat_last", "nothing_needed", "already_verified"}:
+                      "repeat_last", "nothing_needed", "already_verified", "nothing_pending", "goodbye"}:
             return "respond"
         if intent == "human_request":
             return "respond_human"
@@ -875,6 +921,7 @@ async def _run_turn(deps: AgentDeps, graph: Any, session_id: str, message: str, 
         "history": session.recent(deps.settings.session_history_turns), "pending_action": session.pending_action,
         "deferred_route": session.deferred_route, "partial_ids": session.partial_ids,
         "identity_switches": session.identity_switches,
+        "earlier_identity_ended": session.context_start > 0,  # an end_session or switch happened in this chat
         "awaiting_readback": session.awaiting_readback, "voice_interrupted": voice_interrupted,
         "heard_text": redact(heard_text)[0] if heard_text else "",
         "language": session.language,
@@ -940,7 +987,8 @@ async def _run_turn(deps: AgentDeps, graph: Any, session_id: str, message: str, 
     final = {"type": "final", "answer": answer, "sources": sources, "escalation": result.get("escalation"),
              "identity": result.get("identity") or _identity_dict(deps.identity.current(session_id)),
              "account_tier": (result.get("account") or {}).get("tier"),
-             "pending_action": session.pending_action, "degraded": result.get("degraded", []), "trace": summary}
+             "pending_action": session.pending_action, "degraded": result.get("degraded", []), "trace": summary,
+             "offer_end_session": bool(result.get("offer_end_session"))}
     await trace.emit(final)
     return final
 

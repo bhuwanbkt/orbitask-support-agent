@@ -165,6 +165,81 @@ def test_resending_own_details_says_already_verified(deps: AgentDeps):
     assert out["answer"].startswith("You're already verified, Priya")
 
 
+def test_already_verified_says_it_was_earlier_in_this_chat(deps: AgentDeps):
+    """Live voice test: "I forgot my workspace ID" got "You're verified", and the customer asked how."""
+    graph = build_agent(deps)
+    turn(deps, graph, "maya@brightline.example WS-104233")
+    out = turn(deps, graph, "maya@brightline.example WS-104233")
+    assert "earlier in this chat" in out["answer"]
+
+
+def test_answers_know_who_is_verified_and_may_name_their_workspace(deps: AgentDeps):
+    """"How was I verified?" is a policy question with no account loaded: the answer still gets the session's
+    identity, and naming the customer's own workspace ID doesn't fail grounding."""
+    from app.agent.graph import _session_identity_context
+    from app.agent.grounding import unsupported_numbers
+
+    graph = build_agent(deps)
+    assert _session_identity_context(deps, "sess-0001") is None
+    turn(deps, graph, "maya@brightline.example WS-104233")
+    who = _session_identity_context(deps, "sess-0001")
+    assert who and who["workspace_id"] == "WS-104233" and who["verified_in_this_chat"]
+    assert "email" not in who  # the email stays out of the model context
+    answer = "You were verified earlier in this chat with your email and workspace ID WS-104233."
+    assert unsupported_numbers(answer, ["Customers must provide both", json.dumps(who)]) == []
+
+
+def test_end_session_endpoint_signs_out_and_clears_pending(deps: AgentDeps):
+    """The "End session" button (after a call, or New session) signs the customer out on the server."""
+    from types import SimpleNamespace
+
+    from app.api.main import end_session
+
+    graph = build_agent(deps)
+    turn(deps, graph, "maya@brightline.example WS-104233")
+    turn(deps, graph, "I want a refund")
+    assert asyncio.run(deps.sessions.get("sess-0001")).pending_action
+    out = asyncio.run(end_session("sess-0001", SimpleNamespace(deps=deps)))
+    assert out == {"ended": True, "was_verified": True}
+    assert deps.identity.current("sess-0001") is None
+    state = asyncio.run(deps.sessions.get("sess-0001"))
+    assert state.pending_action is None and state.recent(12) == []  # earlier conversation hidden from the model
+    again = turn(deps, graph, "I want a refund")
+    assert "verify" in again["answer"].lower()
+
+
+def test_stray_no_with_nothing_waiting_is_not_a_policy_question(deps: AgentDeps):
+    """Local test: "No" after the waiting refund was already cancelled went to policy search and the model
+    invented "I'm about to end this chat session. Close it now?"."""
+    graph = build_agent(deps)
+    out = turn(deps, graph, "no")
+    assert out["answer"].startswith("No problem.")
+    labels = [s["label"] for s in out["trace"]["steps"]]
+    assert not any(label.startswith(("Searching", "Writing")) for label in labels)  # no search, no model answer
+
+
+def test_claiming_earlier_verification_after_session_ended_explains_why(deps: AgentDeps):
+    graph = build_agent(deps)
+    turn(deps, graph, "maya@brightline.example WS-104233")
+    turn(deps, graph, "log me out")
+    turn(deps, graph, "I want a refund")
+    out = turn(deps, graph, "I am already verified")
+    assert "has ended" in out["answer"] and "email address" in out["answer"]
+    out = turn(deps, graph, "I provided it to you earlier")
+    assert "has ended" in out["answer"]
+
+
+def test_goodbye_in_chat_cancels_the_waiting_change_and_offers_end_session(deps: AgentDeps):
+    """Local test: "Goodbye" in one tab left the refund waiting, and "yes, refund it" in another tab ran it."""
+    graph = build_agent(deps)
+    _maya_refund_pending(deps, graph)
+    out = turn(deps, graph, "Goodbye")
+    assert out["pending_action"] is None and out["offer_end_session"] is True
+    assert "nothing on your account changed" in out["answer"]
+    late_yes = turn(deps, graph, "yes, refund it")
+    assert not deps.crm.get("WS-104233").refunds and "Done" not in late_yes["answer"]
+
+
 def test_verified_question_about_invoice_number_is_not_verification(deps: AgentDeps):
     """Live voice test: "I need the invoice number" after verifying got "You're already verified"."""
     graph = build_agent(deps)

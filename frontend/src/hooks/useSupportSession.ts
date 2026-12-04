@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { createSession, getHealth, streamChat } from "@/lib/api";
+import { createSession, endSession, getHealth, streamChat } from "@/lib/api";
 import type { AgentEvent, ChatMessage, Health, Identity, Mode, VoiceUsage } from "@/lib/types";
 import { VoiceClient, type VoiceStatus } from "@/lib/voice";
 
@@ -11,6 +11,8 @@ const LANGUAGE_KEY = "orbitask.language";
 const VOICE_PROVIDER_KEY = "orbitask.voice_provider";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
+/** A verified chat with no activity for this long is signed out and replaced by a fresh session. */
+const VERIFIED_IDLE_MS = 10 * 60 * 1000;
 
 function blankAssistant(mode: Mode): ChatMessage {
   return {
@@ -100,10 +102,17 @@ export function useSupportSession() {
   const [tier, setTier] = useState<string | null>(null);
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>("idle");
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  // After a call ends: offer to end the session (sign out, fresh chat) or keep chatting.
+  const [offerEndSession, setOfferEndSession] = useState(false);
   const [voiceUsage, setVoiceUsage] = useState<VoiceUsage | null>(null);
   const voiceRef = useRef<VoiceClient | null>(null);
   const reconnected = useRef(false); // auto-reconnect voice at most once per page
   const startVoiceRef = useRef<(() => Promise<void>) | null>(null);
+  const resetSessionRef = useRef<(() => void) | null>(null);
+  const lastActivity = useRef(Date.now());
+  const markActive = useCallback(() => {
+    lastActivity.current = Date.now();
+  }, []);
   const voiceAssistantId = useRef<string | null>(null);
   const lastInterruptedId = useRef<string | null>(null);
   // A reply to a message typed during a call: the bubble that Orbi's next spoken reply belongs to (one bubble per
@@ -161,6 +170,7 @@ export function useSupportSession() {
   const send = useCallback(
     async (text: string) => {
       if (!sessionId || !text.trim() || busy) return;
+      lastActivity.current = Date.now();
       const inCall = !!voiceRef.current;
       if (inCall) {
         voiceRef.current!.activity(); // typed during a call: not silence
@@ -175,8 +185,11 @@ export function useSupportSession() {
       try {
         await streamChat({ sessionId, message: text, mode: "chat", language }, (event) => {
           if (event.type === "final") {
-            if (event.identity) setIdentity(event.identity);
-            if (event.account_tier) setTier(event.account_tier);
+            // The server reports who is verified after every turn: also clears the badge after "log me out".
+            setIdentity(event.identity ?? null);
+            if (!event.identity) setTier(null);
+            else if (event.account_tier) setTier(event.account_tier);
+            if (event.offer_end_session) setOfferEndSession(true);
             // Typed during a call: tell the voice model what the agent replied, so it doesn't contradict it
             // (live test: "I don't see your email" right after the customer typed it).
             if (inCall && voiceRef.current) {
@@ -216,6 +229,12 @@ export function useSupportSession() {
 
   const resetSession = useCallback(() => {
     voiceRef.current?.stop();
+    voiceRef.current = null;
+    voiceAssistantId.current = null;
+    setVoiceStatus("idle");
+    setVoiceNote(null);
+    setOfferEndSession(false);
+    if (sessionId) void endSession(sessionId).catch(() => {}); // sign out on the server, not just in this tab
     window.localStorage.removeItem(SESSION_KEY);
     setMessages([]);
     setIdentity(null);
@@ -225,8 +244,54 @@ export function useSupportSession() {
         window.localStorage.setItem(SESSION_KEY, session_id);
         setSessionId(session_id);
       })
-      .catch(() => setSessionId(`local-${uid()}${uid()}`));
+      .catch(() => {
+        const local = `local-${uid()}${uid()}`;
+        window.localStorage.setItem(SESSION_KEY, local);
+        setSessionId(local);
+      });
+  }, [sessionId]);
+
+  // Another tab started a new session: follow it, so no tab keeps using the old (possibly verified) session.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== SESSION_KEY || !e.newValue || e.newValue === sessionId) return;
+      voiceRef.current?.stop();
+      voiceRef.current = null;
+      voiceAssistantId.current = null;
+      setVoiceStatus("idle");
+      setVoiceNote(null);
+      setOfferEndSession(false);
+      setMessages([]);
+      setIdentity(null);
+      setTier(null);
+      setSessionId(e.newValue);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [sessionId]);
+
+  const keepChatting = useCallback(() => {
+    lastActivity.current = Date.now();
+    setOfferEndSession(false);
+    setVoiceNote(null);
   }, []);
+
+  // A verified session left idle (no typing, messages or call) is signed out, like the voice silence timeout.
+  useEffect(() => {
+    if (!identity) return;
+    lastActivity.current = Date.now();
+    const timer = window.setInterval(() => {
+      if (voiceRef.current || busy) {
+        lastActivity.current = Date.now(); // a call or a reply in progress counts as activity
+        return;
+      }
+      if (Date.now() - lastActivity.current > VERIFIED_IDLE_MS) {
+        resetSessionRef.current?.();
+        setVoiceNote("This session was closed after 10 minutes without activity, for your security. Verify again to continue.");
+      }
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [identity, busy]);
 
   // ------------------------------------------------------------------ voice
 
@@ -241,6 +306,7 @@ export function useSupportSession() {
   const startVoice = useCallback(async () => {
     if (!sessionId || voiceRef.current) return;
     setVoiceNote(null);
+    setOfferEndSession(false);
     const client = new VoiceClient(sessionId, {
       onStatus: (s) => setVoiceStatus(s),
       onUserTranscript: (text) => {
@@ -341,6 +407,18 @@ export function useSupportSession() {
         spokenTarget.current = null;
         if (target) patch(target.id, (m) => ({ ...m, spokenOnly: false })); // show the written reply
         setVoiceNote(message ?? (reason === "goodbye" ? "Call ended. You can keep going in chat." : "Call ended."));
+        if (reason === "silence") {
+          // Nobody answered "are you still there?": they've probably walked away. Sign out and start fresh,
+          // so the next person at this screen can't use the verified session.
+          voiceRef.current = null;
+          voiceAssistantId.current = null;
+          window.setTimeout(() => {
+            resetSessionRef.current?.();
+            setVoiceNote("The call ended after no response, so this session was closed for your security. Verify again to continue.");
+          }, 2500); // let the last words finish playing first
+          return;
+        }
+        if (reason === "goodbye" || reason === "time_limit") setOfferEndSession(true);
         voiceRef.current = null; // the client finishes playing the goodbye, then closes itself
         voiceAssistantId.current = null;
       },
@@ -381,8 +459,11 @@ export function useSupportSession() {
   }, [ensureVoiceAssistant, patch, sessionId, language, voiceProvider]);
 
   startVoiceRef.current = startVoice;
+  resetSessionRef.current = resetSession;
 
   const stopVoice = useCallback(() => {
+    // The customer hung up: offer to end the session too.
+    if (voiceRef.current) setOfferEndSession(true);
     voiceRef.current?.stop();
     voiceRef.current = null;
     voiceAssistantId.current = null;
@@ -394,6 +475,6 @@ export function useSupportSession() {
   return {
     sessionId, messages, busy, send, resetSession, health, backendState, identity, tier,
     voiceStatus, voiceNote, voiceUsage, startVoice, stopVoice, voiceClient: voiceRef, language, setLanguage,
-    voiceProvider, setVoiceProvider,
+    voiceProvider, setVoiceProvider, offerEndSession, keepChatting, markActive,
   };
 }

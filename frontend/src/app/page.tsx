@@ -191,11 +191,11 @@ export default function Home() {
         {/* Composer + voice */}
         <div className="shrink-0 border-t border-stone-200 bg-white">
           <div className="mx-auto max-w-3xl px-4 py-3">
-            {(voiceOn || s.voiceNote) && (
+            {(voiceOn || s.voiceNote || s.offerEndSession) && (
               <div className="mb-2 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2">
                 <div className="flex items-center justify-between text-xs text-stone-500">
                   <span className="flex items-center gap-2">
-                    {VOICE_LABEL[s.voiceStatus]}
+                    {(voiceOn || s.voiceNote) && VOICE_LABEL[s.voiceStatus]}
                     {s.voiceStatus === "agent_speaking" && (
                       <button onClick={() => s.voiceClient.current?.stopSpeaking()}
                         className="rounded-full border border-stone-300 bg-white px-2 py-0.5 text-[11px] text-stone-700 hover:bg-stone-100">
@@ -205,6 +205,19 @@ export default function Home() {
                   </span>
                   {s.voiceNote && <span className="text-amber-700">{s.voiceNote}</span>}
                 </div>
+                {s.offerEndSession && !voiceOn && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-stone-200 pt-2 text-xs text-stone-600">
+                    <span className="mr-auto">End this session? You&apos;ll be signed out and the chat will be cleared.</span>
+                    <button onClick={s.resetSession}
+                      className="rounded-md bg-teal-700 px-2.5 py-1 font-medium text-white hover:bg-teal-800">
+                      End session
+                    </button>
+                    <button onClick={s.keepChatting}
+                      className="rounded-md border border-stone-300 bg-white px-2.5 py-1 text-stone-700 hover:bg-stone-100">
+                      Keep chatting
+                    </button>
+                  </div>
+                )}
                 {voiceOn && (
                   <Waveform
                     mic={s.voiceClient.current?.micAnalyser ?? null}
@@ -219,6 +232,7 @@ export default function Home() {
                 value={input}
                 onChange={(e) => {
                   setInput(e.target.value);
+                  s.markActive();
                   s.voiceClient.current?.activity(); // typing during a call isn't silence
                 }}
                 onKeyDown={(e) => {

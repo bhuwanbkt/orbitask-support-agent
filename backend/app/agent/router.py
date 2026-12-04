@@ -75,8 +75,20 @@ def wants_to_end_session(text: str) -> bool:
 
 _SKIP_WORDS = re.compile(r"\b(skip|without|don'?t|do not|ignore|bypass|no|never ?mind|forget|instead of|just do it)\b",
                          re.I)
-_ALREADY_GAVE = re.compile(r"\b(already|just)\b.{0,20}\b(gave|given|provided|told|said|sent|shared|typed)\b", re.I)
+_ALREADY_GAVE = re.compile(
+    r"\b(already|just)\b.{0,20}\b(gave|given|provided|told|said|sent|shared|typed|verified)\b"
+    # "I provided it to you earlier", "I verified before" (local test: asked for details three times).
+    r"|\b(gave|given|provided|told|said|sent|shared|typed|verified)\b.{0,25}\b(earlier|before|already)\b", re.I)
+_BARE_YES_NO = re.compile(r"^\s*(yes|yeah|yep|yup|sure|ok(ay)?|no|nope|nah)\s*[.!]*\s*$", re.I)
 _NON_LATIN = re.compile(r"[\u0900-\u097F\u0980-\u0DFF]")  # Indic scripts (Devanagari, Bengali … Malayalam)
+
+
+def bare_yes_no(text: str) -> str | None:
+    """A whole message that is just yes or no: "yes" / "no" (else None)."""
+    m = _BARE_YES_NO.match(text)
+    if not m:
+        return None
+    return "no" if m.group(1).lower() in {"no", "nope", "nah"} else "yes"
 
 
 def says_already_gave_details(text: str) -> bool:

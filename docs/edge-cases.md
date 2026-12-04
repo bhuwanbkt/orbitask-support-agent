@@ -78,6 +78,10 @@ Full process: `backend/app/agent/session_identity.py`.
 | 3.6 | Switching to dodge the attempt counter | Doesn't work: failed attempts aren't reset by switching | Fixed |
 | 3.7 | Workspace IDs of a switch in the browser trace | Not sent (server audit log only) | Fixed |
 | 3.8 | Verified as Priya: "what plan is WS-104233 on?" or "refund INV-… (another workspace's invoice)" | "I can only look at the workspace you verified in this chat, Acme Robotics…" Never answers with the wrong account's data (pass 2) | Fixed |
+| 3.9 | Call ends (goodbye, time limit, hang-up) | Offers **End session** (signs out on the server, clears the chat, new session) or **Keep chatting** | Fixed |
+| 3.10 | Nobody answers "are you still there?" on a call | Call ends and the session is closed automatically: the next person at the screen must verify | Fixed |
+| 3.11 | Verified chat left idle for 10 minutes | Session closed automatically with a note; the server's own 60-minute expiry still applies | Fixed |
+| 3.12 | Several tabs open; New session in one | Every tab follows the new session, so no tab keeps using the old verified one | Fixed |
 
 ## 4. Actions and business rules
 
@@ -205,6 +209,11 @@ Full process: `backend/app/agent/session_identity.py`.
 | 8.64 | "What is the pro plan benefit?" | Opened a ticket: "benefit" is in no policy, and an unseen word weighs heavily in the keyword check | Asking-words with no topic (benefit, perks, features, includes, tell me…) are ignored by the keyword check; off-topic words ("weather") still count |
 | 8.65 | Streaming: "What is my" + a short pause | Answered as a whole question | After a word a sentence doesn't end on (my, the, for, and…), wait for ~1 s more silence instead of 400 ms |
 | 8.66 | "Goodbye." said while Orbi is still talking (Deepgram) | One new word over her speech counted as echo, so the call ended only on the second goodbye | bye / goodbye / yes / yeah count as the customer even alone (like wait / stop / no) |
+| 8.67 | Already verified from earlier, then "I forgot my workspace ID" and "how was I verified?" | "You're verified" with no reason, then two correct answers withheld: the workspace ID wasn't in the policy sources | Says "from the details you gave earlier in this chat"; answers get the session's identity, and the customer's own workspace ID passes grounding |
+| 8.68 | A bare "No" when nothing is waiting (the refund was already cancelled in another tab) | Went to policy search; the model invented "I'm about to end this chat session. Close it now?" | A bare yes/no with nothing waiting gets a fixed reply ("No problem…" / "nothing waiting for a yes or no"); a yes to a question Orbi just asked still goes to the router |
+| 8.69 | After the session was ended: "I am already verified" / "I provided it earlier" | The same request for details three times, with no reason | "If you verified earlier, that verification has ended (session ended, or 60 minutes without activity)" + the request |
+| 8.70 | "Goodbye" typed in chat while a refund waits for "yes" (and "yes, refund it" typed later in another tab) | The refund stayed waiting and later ran | A chat goodbye cancels whatever was waiting (like hanging up a call), says so, and offers End session / Keep chatting |
+| 8.71 | "Log me out" typed in chat | Server signed out, but the verified badge stayed on screen | The badge follows the server's answer after every turn |
 | 8.24 | Slow backend (dead air after "let me check") | The live step timeline shows progress; no second spoken filler (the voice model can't speak while waiting for the tool) | Accepted |
 | 8.7 | Accented English transcribed in another script (Devanagari) | Display transcript only: Gemini auto-detects the transcript language, and what reaches the backend is the model's own tool-call text, so verification still matches exactly. A language hint (`languageCodes`) is documented for Google's transcription model, not reliably for this one | Accepted |
 

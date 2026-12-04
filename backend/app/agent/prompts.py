@@ -359,7 +359,8 @@ CONFLICTING_DETAILS = ("I see more than one email address or workspace ID in tha
 def already_verified(identity: dict) -> str:
     first = (identity.get("name") or "").split(" ")[0]
     where = identity.get("workspace_name") or identity.get("workspace_id") or "your workspace"
-    return f"You're already verified{', ' + first if first else ''}, for **{where}**. What can I help you with?"
+    return (f"You're already verified{', ' + first if first else ''}, for **{where}**, from the details you gave "
+            "earlier in this chat. What can I help you with?")
 
 
 def verified_welcome(identity: dict, account: dict | None = None) -> str:
@@ -386,6 +387,16 @@ def nothing_needed(voice: bool) -> str:
     return ("No problem. If anything comes up, just ask. " +
             ("You can say goodbye to end the call." if voice else "I'm here whenever you need me."))
 
+
+def goodbye(cancelled_pending: bool) -> str:
+    return ("Goodbye, and thanks for contacting Orbitask!" +
+            (" I've cancelled the change that was waiting for your yes, so nothing on your account changed."
+             if cancelled_pending else ""))
+
+
+NOTHING_TO_CONFIRM = "There's nothing waiting for a yes or no right now. What can I help you with?"
+VERIFICATION_ENDED = ("I don't have a current verification in this chat. If you verified earlier, that verification "
+                      "has ended: it ends when the session is ended, and after 60 minutes without activity.")
 
 SAY_MORE = ("Sorry, I didn't quite get that. Could you tell me a bit more about what you need, for example a "
             "question about billing, plans or your account?")

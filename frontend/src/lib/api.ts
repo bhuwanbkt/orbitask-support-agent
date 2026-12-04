@@ -15,6 +15,9 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 export const getHealth = () => json<Health>("/api/health");
 export const getPersonas = () => json<Persona[]>("/api/demo/personas");
 export const createSession = () => json<{ session_id: string }>("/api/sessions", { method: "POST" });
+/** Signs the customer out on the server: clears their verification and anything waiting on it. */
+export const endSession = (sessionId: string) =>
+  json<{ ended: boolean }>(`/api/sessions/${encodeURIComponent(sessionId)}/end`, { method: "POST" });
 
 /**
  * Streams one chat turn. EventSource only supports GET, so this reads the
